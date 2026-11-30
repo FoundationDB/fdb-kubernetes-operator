@@ -231,7 +231,7 @@ func getAddressesToValidateBeforeRemoval(
 		// Add all addresses to make sure all seen addresses of a process are excluded.
 		for _, pAddr := range processGroup.Addresses {
 			// Kubernetes can hand out the IP address of a removed Pod to a different Pod. If a process of another
-			// process group is currently using this address, the old process cannot be serving any roles on that
+			// process group is currently using this address, it is not possible that the old process is serving any roles on that
 			// address anymore. Checking this address would block the removal as the process of the other process
 			// group is not excluded, and excluding it would exclude the unrelated process. This is only safe when
 			// locality based exclusions are used, as in that case the locality of the process group is still validated
