@@ -27,6 +27,15 @@ import (
 )
 
 var _ = Describe("[api] FoundationDBRestore", func() {
+	It(
+		"should return an error instead of panicking if the blob store configuration is missing",
+		func() {
+			restore := FoundationDBRestore{ObjectMeta: metav1.ObjectMeta{Name: "myrestore"}}
+			_, err := restore.BackupURL()
+			Expect(err).To(HaveOccurred())
+		},
+	)
+
 	When("getting the backup URL", func() {
 		DescribeTable(
 			"should generate the correct backup URL",
