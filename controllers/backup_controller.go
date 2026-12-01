@@ -125,6 +125,17 @@ func (r *FoundationDBBackupReconciler) Reconcile(
 		return ctrl.Result{}, fmt.Errorf("FoundationDBBackup is not valid: %w", err)
 	}
 
+	if backup.Spec.BlobStoreConfiguration != nil {
+		duplicates := backup.Spec.BlobStoreConfiguration.DuplicateURLParameters()
+		if len(duplicates) > 0 {
+			backupLog.Info(
+				"Duplicate URL parameters found in blob store configuration, only the last value of each is used, earlier values are ignored",
+				"duplicatedParameters",
+				duplicates,
+			)
+		}
+	}
+
 	var delayedRequeueDuration time.Duration
 	var delayedRequeue bool
 
