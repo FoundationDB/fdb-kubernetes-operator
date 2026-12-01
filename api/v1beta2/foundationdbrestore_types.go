@@ -21,6 +21,8 @@
 package v1beta2
 
 import (
+	"fmt"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -134,6 +136,10 @@ func (restore *FoundationDBRestore) BackupName() string {
 
 // BackupURL gets the destination url of the backup.
 func (restore *FoundationDBRestore) BackupURL() (string, error) {
+	if restore.Spec.BlobStoreConfiguration == nil {
+		return "", fmt.Errorf("blobStoreConfiguration is missing for restore")
+	}
+
 	return restore.Spec.BlobStoreConfiguration.getURL(
 		restore.BackupName(),
 		restore.Spec.BlobStoreConfiguration.BucketName(),
