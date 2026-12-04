@@ -797,9 +797,7 @@ func (r *FoundationDBClusterReconciler) updateOrApply(
 	ctx context.Context,
 	cluster *fdbv1beta2.FoundationDBCluster,
 ) error {
-	// Allocation reservations must not be overwritten by a stale status snapshot. The update path
-	// checks the resource version, whereas the apply path below takes ownership of the whole group list.
-	if r.ServerSideApply && len(cluster.Spec.AutomationOptions.MaxSurplusProcessGroups) == 0 {
+	if r.ServerSideApply {
 		// We have to set the TypeMeta otherwise the Patch command will fail. This is the rudimentary
 		// support for server side apply which should be enough for the status use case. The controller runtime added
 		// support for typed ApplyConfiguration, we could transition this setup to make use of the typed ApplyConfiguration.
@@ -809,13 +807,18 @@ func (r *FoundationDBClusterReconciler) updateOrApply(
 				APIVersion: cluster.APIVersion,
 			},
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      cluster.Name,
-				Namespace: cluster.Namespace,
+				Name:            cluster.Name,
+				Namespace:       cluster.Namespace,
+				ResourceVersion: cluster.ResourceVersion,
 			},
 			Status: cluster.Status,
 		}
 
-		return applyResource(ctx, r, patch)
+		if err := applyResource(ctx, r, patch); err != nil {
+			return err
+		}
+		cluster.ResourceVersion = patch.ResourceVersion
+		return nil
 	}
 
 	return r.Status().Update(ctx, cluster)

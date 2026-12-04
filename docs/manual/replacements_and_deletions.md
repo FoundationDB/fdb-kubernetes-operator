@@ -46,13 +46,17 @@ Every group in `status.processGroups` counts, including pending allocations and 
 Capacity is released only when the group is retired from status; deleting its resources alone does not release capacity.
 Omitted classes retain the existing behavior.
 An allowance of zero permits no surplus, so planned and automatic replacements at the desired count are blocked.
+The operator rejects zero allowances when the desired fault tolerance is zero, such as with `single` redundancy.
+In that configuration, a manual removal at the desired count needs a successor before exclusion can proceed, so a zero allowance would prevent both allocation and exclusion indefinitely.
+Use a positive allowance or omit the class limit.
 
 The limit applies to planned and automatic replacements, which reserve capacity for their successors, and to new process-group allocations.
+Manual removal requests still mark their groups for removal, but their successor allocations obey the same cap.
 Existing replacement concurrency limits and deletion safeguards continue to apply.
 This setting bounds recorded group allocations within one cluster; it does not coordinate shared quotas, limit storage bytes, or remove an existing backlog.
 Resources missing from status are outside the count unless the operator rediscovers their groups.
 
-This is an optional tradeoff: a full cap can delay recovery while groups wait for cleanup or status retirement.
+This is an optional tradeoff: a full cap can block recovery indefinitely while groups wait for cleanup or status retirement.
 The operator continues retrying and running later cleanup steps, but does not bypass their safety checks.
 If the operator logs `Process group allocation is limited by groups awaiting retirement`, inspect the groups marked for removal in `status.processGroups`, their Pods and PVCs, and the operator logs for blocked exclusion or deletion.
 Resolve the cleanup blocker to release capacity, or increase the allowance or remove the class entry if available resources permit further replacements.

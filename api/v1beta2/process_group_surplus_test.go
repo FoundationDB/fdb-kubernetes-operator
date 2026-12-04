@@ -31,15 +31,16 @@ import (
 
 var _ = Describe("[api] process group surplus limits", func() {
 	DescribeTable(
-		"validates configured process classes and nonnegative limits",
-		func(limitsYAML, expectedError string) {
+		"validates configured process classes and surplus limits",
+		func(limitsYAML string, redundancyMode RedundancyMode, expectedError string) {
 			manifest := fmt.Sprintf(`spec:
   version: %s
   databaseConfiguration:
-    storageEngine: ssd-2
+    storage_engine: ssd-2
+    redundancy_mode: %q
   automationOptions:
     maxSurplusProcessGroups: %s
-`, Versions.Default.String(), limitsYAML)
+`, Versions.Default.String(), redundancyMode, limitsYAML)
 			cluster := &FoundationDBCluster{}
 			decoder := yamlutil.NewYAMLOrJSONDecoder(strings.NewReader(manifest), 1024)
 			Expect(decoder.Decode(cluster)).To(Succeed())
@@ -52,16 +53,30 @@ var _ = Describe("[api] process group surplus limits", func() {
 		Entry(
 			"zero and positive limits can be configured independently",
 			"{storage: 0, log: 2}",
+			RedundancyModeUnset,
 			"",
 		),
+		Entry(
+			"zero allowance is invalid without fault tolerance",
+			"{storage: 0}",
+			RedundancyModeSingle,
+			"maxSurplusProcessGroups[storage] must be positive when desired fault tolerance is zero",
+		),
+		Entry("positive allowance permits replacements without fault tolerance",
+			"{storage: 1}",
+			RedundancyModeSingle,
+			""),
 		Entry("negative limits are invalid",
 			"{storage: -1}",
+			RedundancyModeUnset,
 			"maxSurplusProcessGroups[storage] must be nonnegative"),
 		Entry("unknown classes cannot silently leave the intended class uncapped",
 			"{storag: 1}",
+			RedundancyModeUnset,
 			"maxSurplusProcessGroups[storag] is not a supported process class"),
 		Entry("the general template class is not an allocatable process class",
 			"{general: 1}",
+			RedundancyModeUnset,
 			"maxSurplusProcessGroups[general] is not a supported process class"),
 	)
 })

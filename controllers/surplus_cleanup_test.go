@@ -31,9 +31,67 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 var _ = Describe("surplus cap cleanup during full reconciliation", func() {
+	It("completes unexcluded manual removals with one surplus slot and no fault tolerance", func() {
+		ctx := context.Background()
+		cluster := internal.CreateDefaultCluster()
+		cluster.Spec.DatabaseConfiguration.RedundancyMode = fdbv1beta2.RedundancyModeSingle
+		cluster.Spec.AutomationOptions.MaxSurplusProcessGroups = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessGroupSurplusLimit{
+			fdbv1beta2.ProcessClassStorage: 1,
+		}
+		Expect(setupClusterForTest(cluster)).To(Succeed())
+		Expect(cluster.DesiredFaultTolerance()).To(BeZero())
+		adminClient, err := mock.NewMockAdminClientUncast(cluster, k8sClient)
+		Expect(err).NotTo(HaveOccurred())
+		status, err := adminClient.GetStatus()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(status.Client.DatabaseStatus.Healthy).To(BeTrue())
+		coordinators := fdbstatus.GetCoordinatorsFromStatus(status)
+		storage := cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage)
+		removedGroups := make([]*fdbv1beta2.ProcessGroupStatus, 0, 2)
+		for _, group := range storage {
+			if _, coordinator := coordinators[string(group.ProcessGroupID)]; coordinator {
+				continue
+			}
+			Expect(group.IsMarkedForRemoval()).To(BeFalse())
+			Expect(group.IsExcluded()).To(BeFalse())
+			removedGroups = append(removedGroups, group)
+			cluster.Spec.ProcessGroupsToRemove = append(
+				cluster.Spec.ProcessGroupsToRemove,
+				group.ProcessGroupID,
+			)
+			if len(removedGroups) == 2 {
+				break
+			}
+		}
+		Expect(removedGroups).To(HaveLen(2))
+		Expect(k8sClient.Update(ctx, cluster)).To(Succeed())
+
+		result, err := reconcileCluster(cluster)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.RequeueAfter).To(BeZero())
+		_, err = reloadCluster(cluster)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(
+			cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage),
+		).To(HaveLen(len(storage)))
+		for _, group := range removedGroups {
+			Expect(
+				fdbv1beta2.FindProcessGroupByID(cluster.Status.ProcessGroups, group.ProcessGroupID),
+			).To(BeNil())
+			key := client.ObjectKey{Namespace: cluster.Namespace, Name: group.GetPodName(cluster)}
+			err = k8sClient.Get(ctx, key, &corev1.Pod{})
+			Expect(k8serrors.IsNotFound(err)).To(BeTrue())
+			key.Name = group.GetPvcName(cluster)
+			err = k8sClient.Get(ctx, key, &corev1.PersistentVolumeClaim{})
+			Expect(k8serrors.IsNotFound(err)).To(BeTrue())
+		}
+	})
+
 	It(
 		"retains excluded resources while degraded and restores capacity after status retirement",
 		func() {

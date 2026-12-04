@@ -107,6 +107,7 @@ func processRequeue(
 }
 
 // applyResource converts the client.Object into an unstructured.Unstructured and uses the apply method to apply the patch.
+// On success, it copies the returned resource version to resource for subsequent status writes.
 func applyResource(
 	ctx context.Context,
 	kubeClient client.Client,
@@ -127,6 +128,11 @@ func applyResource(
 		return err
 	}
 
-	return kubeClient.Status().
-		Apply(ctx, client.ApplyConfigurationFromUnstructured(&unstructured.Unstructured{Object: unstructuredPatch.Object}), client.FieldOwner("fdb-operator"), client.ForceOwnership)
+	if err := kubeClient.Status().
+		Apply(ctx, client.ApplyConfigurationFromUnstructured(unstructuredPatch), client.FieldOwner("fdb-operator"), client.ForceOwnership); err != nil {
+		return err
+	}
+
+	resource.SetResourceVersion(unstructuredPatch.GetResourceVersion())
+	return nil
 }
