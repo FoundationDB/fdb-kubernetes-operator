@@ -807,13 +807,18 @@ func (r *FoundationDBClusterReconciler) updateOrApply(
 				APIVersion: cluster.APIVersion,
 			},
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      cluster.Name,
-				Namespace: cluster.Namespace,
+				Name:            cluster.Name,
+				Namespace:       cluster.Namespace,
+				ResourceVersion: cluster.ResourceVersion,
 			},
 			Status: cluster.Status,
 		}
 
-		return applyResource(ctx, r, patch)
+		if err := applyResource(ctx, r, patch); err != nil {
+			return err
+		}
+		cluster.ResourceVersion = patch.ResourceVersion
+		return nil
 	}
 
 	return r.Status().Update(ctx, cluster)

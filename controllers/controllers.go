@@ -49,6 +49,8 @@ const (
 	// podSchedulingDelayDuration determines how long we should delay a requeue
 	// of reconciliation when a pod is not ready.
 	podSchedulingDelayDuration = 15 * time.Second
+	// surplusRequeueDelay retries allocation and replacement admission while allowing cleanup to run.
+	surplusRequeueDelay = 10 * time.Second
 )
 
 // requeue provides a wrapper around different results from a subreconciler.
@@ -107,6 +109,7 @@ func processRequeue(
 }
 
 // applyResource converts the client.Object into an unstructured.Unstructured and uses the apply method to apply the patch.
+// On success, it copies the returned resource version to resource for subsequent status writes.
 func applyResource(
 	ctx context.Context,
 	kubeClient client.Client,
@@ -127,6 +130,11 @@ func applyResource(
 		return err
 	}
 
-	return kubeClient.Status().
-		Apply(ctx, client.ApplyConfigurationFromUnstructured(&unstructured.Unstructured{Object: unstructuredPatch.Object}), client.FieldOwner("fdb-operator"), client.ForceOwnership)
+	if err := kubeClient.Status().
+		Apply(ctx, client.ApplyConfigurationFromUnstructured(unstructuredPatch), client.FieldOwner("fdb-operator"), client.ForceOwnership); err != nil {
+		return err
+	}
+
+	resource.SetResourceVersion(unstructuredPatch.GetResourceVersion())
+	return nil
 }
