@@ -41,8 +41,16 @@ import (
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/podmanager"
 )
 
+// Result reports status changes and deferred work found during replacement selection.
+type Result struct {
+	// Changed reports whether any process groups were marked for removal and must be persisted.
+	Changed bool
+	// Pending reports whether selection found an eligible candidate blocked by an admission limit.
+	Pending bool
+}
+
 // ReplaceMisconfiguredProcessGroups checks if the cluster has any misconfigured process groups that must be replaced.
-// canReplace, when non-nil, must reserve capacity for each admitted replacement.
+// Errors are returned before any process groups are marked for removal.
 func ReplaceMisconfiguredProcessGroups(
 	ctx context.Context,
 	podManager podmanager.PodLifecycleManager,
@@ -50,9 +58,12 @@ func ReplaceMisconfiguredProcessGroups(
 	log logr.Logger,
 	cluster *fdbv1beta2.FoundationDBCluster,
 	replaceOnSecurityContextChange bool,
-	canReplace func(fdbv1beta2.ProcessClass) bool,
-) (bool, error) {
-	hasReplacements := false
+) (Result, error) {
+	result := Result{}
+	budget, err := newSurplusBudget(cluster)
+	if err != nil {
+		return result, err
+	}
 
 	maxReplacements, _ := getReplacementInformation(cluster, cluster.GetMaxConcurrentReplacements())
 	for _, processGroup := range cluster.Status.ProcessGroups {
@@ -79,14 +90,19 @@ func ReplaceMisconfiguredProcessGroups(
 			continue
 		}
 
-		if needsReplacement && (canReplace == nil || canReplace(processGroup.ProcessClass)) {
-			processGroup.MarkForRemoval()
-			hasReplacements = true
-			maxReplacements--
+		if !needsReplacement {
+			continue
 		}
+		if !budget.tryReserve(processGroup.ProcessClass) {
+			result.Pending = true
+			continue
+		}
+		processGroup.MarkForRemoval()
+		result.Changed = true
+		maxReplacements--
 	}
 
-	return hasReplacements, nil
+	return result, nil
 }
 
 // ProcessGroupNeedsReplacements checks if a process group needs to be replaced.
