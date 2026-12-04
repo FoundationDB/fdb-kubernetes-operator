@@ -175,6 +175,7 @@ var _ = Describe("replacement surplus admission", func() {
 
 	It("reserves a planned successor before the automatic replacement step", func() {
 		cluster.Spec.AutomationOptions.MaxSurplusProcessGroups[fdbv1beta2.ProcessClassStorage] = 1
+		plannedID := storage[0].ProcessGroupID
 		prepare(storage[0], false)
 		prepare(storage[1], true)
 		before := len(cluster.Status.ProcessGroups)
@@ -182,17 +183,21 @@ var _ = Describe("replacement surplus admission", func() {
 		if result != nil {
 			Expect(result.curError).NotTo(HaveOccurred())
 		}
-		Expect(getRemovedProcessGroupIDs(cluster)).To(ConsistOf(storage[0].ProcessGroupID))
+		_, err := reloadCluster(cluster)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(getRemovedProcessGroupIDs(cluster)).To(ConsistOf(plannedID))
 		assertBlocked(run(true))
-		Expect(getRemovedProcessGroupIDs(cluster)).To(ConsistOf(storage[0].ProcessGroupID))
+		Expect(getRemovedProcessGroupIDs(cluster)).To(ConsistOf(plannedID))
 		Expect(cluster.Status.ProcessGroups).To(HaveLen(before))
 		allocate()
 		Expect(cluster.Status.ProcessGroups).To(HaveLen(before + 1))
 
 		By("continuing to count the predecessor after exclusion releases its concurrency slot")
-		storage[0].SetExclude()
+		predecessor := fdbv1beta2.FindProcessGroupByID(cluster.Status.ProcessGroups, plannedID)
+		Expect(predecessor).NotTo(BeNil())
+		predecessor.SetExclude()
 		assertBlocked(run(true))
-		Expect(getRemovedProcessGroupIDs(cluster)).To(ConsistOf(storage[0].ProcessGroupID))
+		Expect(getRemovedProcessGroupIDs(cluster)).To(ConsistOf(plannedID))
 	})
 
 	DescribeTable("does not spend the concurrency budget on a class blocked by its cap",

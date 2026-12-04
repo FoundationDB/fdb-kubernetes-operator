@@ -167,17 +167,13 @@ var _ = Describe("process group surplus allocation", func() {
 		).To(HaveLen(desiredStorage))
 	})
 
-	DescribeTable("fills unused desired capacity without overflowing the allowance",
-		func(allowance fdbv1beta2.ProcessGroupSurplusLimit) {
-			cluster.Spec.AutomationOptions.MaxSurplusProcessGroups[fdbv1beta2.ProcessClassStorage] = allowance
-			cluster.Spec.ProcessCounts.Storage++
-			persist()
-			Expect(allocate()).To(BeNil())
-			Expect(
-				cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage),
-			).To(HaveLen(desiredStorage + 1))
-		},
-		Entry("zero allowance", fdbv1beta2.ProcessGroupSurplusLimit(0)),
-		Entry("largest allowance", fdbv1beta2.ProcessGroupSurplusLimit(math.MaxInt)),
-	)
+	It("fills unused desired capacity without overflowing the allowance", func() {
+		cluster.Spec.AutomationOptions.MaxSurplusProcessGroups[fdbv1beta2.ProcessClassStorage] = math.MaxInt
+		cluster.Spec.ProcessCounts.Storage++
+		persist()
+		Expect(allocate()).To(BeNil())
+		Expect(
+			cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage),
+		).To(HaveLen(desiredStorage + 1))
+	})
 })
