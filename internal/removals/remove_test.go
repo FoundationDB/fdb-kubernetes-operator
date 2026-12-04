@@ -868,7 +868,7 @@ var _ = Describe("remove", func() {
 		})
 
 		It("should only validate the locality of the process group", func() {
-			_, addresses := getAddressesToValidateBeforeRemoval(logr.Discard(), cluster, status)
+			_, addresses, _ := getAddressesToValidateBeforeRemoval(logr.Discard(), cluster, status)
 			Expect(addresses).To(ConsistOf(
 				fdbv1beta2.ProcessAddress{StringAddress: "locality_instance_id:log-1"},
 			))
@@ -880,7 +880,11 @@ var _ = Describe("remove", func() {
 			})
 
 			It("should still validate the address", func() {
-				_, addresses := getAddressesToValidateBeforeRemoval(logr.Discard(), cluster, status)
+				_, addresses, _ := getAddressesToValidateBeforeRemoval(
+					logr.Discard(),
+					cluster,
+					status,
+				)
 				Expect(addresses).To(ConsistOf(
 					fdbv1beta2.ProcessAddress{IPAddress: net.ParseIP("192.0.0.1")},
 				))
@@ -902,7 +906,7 @@ var _ = Describe("remove", func() {
 				})
 
 				It("should still validate the address", func() {
-					_, addresses := getAddressesToValidateBeforeRemoval(
+					_, addresses, _ := getAddressesToValidateBeforeRemoval(
 						logr.Discard(),
 						cluster,
 						status,
