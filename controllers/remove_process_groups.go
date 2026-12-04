@@ -133,10 +133,19 @@ func (u removeProcessGroups) reconcile(
 		cluster,
 	)
 	if !hasDesiredFaultTolerance {
+		// If the database is not available, we don't remove any process group. The bypass below is only meant for a
+		// degraded fault tolerance of the storage, log or coordinator subsystem.
+		if !status.Client.DatabaseStatus.Available {
+			return &requeue{
+				message: "Removals cannot proceed because the cluster is not available",
+				delay:   30 * time.Second,
+			}
+		}
+
 		// Removing a stateless process group cannot reduce the fault tolerance of the storage, log or coordinator
 		// subsystem, so those removals must not be blocked by a degraded fault tolerance. Otherwise, the removal can
 		// deadlock, e.g. when the degraded fault tolerance is caused by the process that should be removed.
-		statelessProcessGroups := filterStatelessProcessGroups(processGroupsToRemove)
+		statelessProcessGroups := getStatelessProcessGroups(processGroupsToRemove)
 		if len(statelessProcessGroups) == 0 {
 			return &requeue{
 				message: "Removals cannot proceed because cluster has degraded fault tolerance",
@@ -825,8 +834,8 @@ func (r *FoundationDBClusterReconciler) removeProcessGroups(
 	return removedProcessGroups
 }
 
-// filterStatelessProcessGroups returns only the process groups whose process class only hosts stateless roles.
-func filterStatelessProcessGroups(
+// getStatelessProcessGroups returns only the process groups whose process class only hosts stateless roles.
+func getStatelessProcessGroups(
 	processGroups []*fdbv1beta2.ProcessGroupStatus,
 ) []*fdbv1beta2.ProcessGroupStatus {
 	result := make([]*fdbv1beta2.ProcessGroupStatus, 0, len(processGroups))

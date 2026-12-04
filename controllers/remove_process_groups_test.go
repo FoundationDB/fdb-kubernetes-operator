@@ -154,6 +154,34 @@ var _ = Describe("remove_process_groups", func() {
 				Expect(err).To(BeNil())
 				Expect(include).To(BeTrue())
 			})
+
+			When("the cluster is not available", func() {
+				BeforeEach(func() {
+					adminClient, err := mock.NewMockAdminClientUncast(cluster, k8sClient)
+					Expect(err).NotTo(HaveOccurred())
+					adminClient.FrozenStatus = &fdbv1beta2.FoundationDBStatus{
+						Client: fdbv1beta2.FoundationDBStatusLocalClientInfo{
+							DatabaseStatus: fdbv1beta2.FoundationDBStatusClientDBStatus{
+								Available: false,
+							},
+						},
+					}
+				})
+
+				It("should not remove the stateless process group", func() {
+					Expect(result).NotTo(BeNil())
+					include, err := confirmRemoval(
+						context.Background(),
+						globalControllerLogger,
+						clusterReconciler,
+						cluster,
+						removedProcessGroup,
+					)
+					Expect(err).NotTo(BeNil())
+					Expect(errors.IsResourceNotDeleted(err)).To(BeTrue())
+					Expect(include).To(BeFalse())
+				})
+			})
 		})
 
 		When("removing a process group", func() {

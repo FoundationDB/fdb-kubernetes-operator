@@ -406,7 +406,6 @@ func (r *FoundationDBClusterReconciler) Reconcile(
 	return ctrl.Result{}, nil
 }
 
-// runClusterSubReconciler will start the subReconciler and will log the duration of the subReconciler.
 // statusFetchErrorKey is the context key under which the error of a failed machine-readable status fetch is stored.
 type statusFetchErrorKey struct{}
 
@@ -439,6 +438,7 @@ func getDatabaseStatus(
 	return adminClient.GetStatus()
 }
 
+// runClusterSubReconciler will start the subReconciler and will log the duration of the subReconciler.
 func runClusterSubReconciler(
 	ctx context.Context,
 	logger logr.Logger,
