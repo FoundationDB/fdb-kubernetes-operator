@@ -159,9 +159,9 @@ When pods are deleted for buggification, we apply fewer safety checks, and buggi
 
 ### UpdateContainerImages
 
-The `UpdateContainerImages` subreconciler applies image-only changes to auxiliary containers selected by `automationOptions.inPlaceImageUpdateContainers`. It updates one Pod at a time and atomically persists the images, applied spec hash, and previous container executions. It reads Pods directly from the API before advancing a rollout or suppressing auxiliary failure replacement, so informer lag cannot hide an accepted repair. Subsequent reconcilers continue to recover unrelated failures.
+The `UpdateContainerImages` subreconciler applies image-only changes to auxiliary containers selected by `automationOptions.inPlaceImageUpdateContainers`. It updates one Pod at a time, writing the container images, applied spec hash, and pending-container annotation in a single Pod update/patch request with optimistic locking. Subsequent reconcilers continue to recover unrelated failures.
 
-Custom Pod lifecycle managers opt in through `PodLifecycleManagerWithContainerImageUpdates`; the reconciler also requires an uncached `APIReader`. See [customization](customization.md#updating-auxiliary-container-images-in-place) for restrictions and rollback behavior.
+Custom Pod lifecycle managers opt in through `PodLifecycleManagerWithContainerImageUpdates`. See [customization](customization.md#updating-auxiliary-container-images-in-place) for restrictions and rollback behavior.
 
 ### ReplaceMisconfiguredProcessGroups
 

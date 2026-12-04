@@ -840,8 +840,12 @@ func validateProcessGroup(
 	if err != nil {
 		return err
 	}
-	processGroupStatus.UpdateCondition(fdbv1beta2.UpdatingContainerImages,
-		pod.Annotations[internal.InPlaceImageUpdateAnnotation] != "")
+	// Check the raw annotation rather than len(pendingImages) so deselected containers stay tracked
+	// until updateContainerImages clears the annotation from the Pod.
+	processGroupStatus.UpdateCondition(
+		fdbv1beta2.NeedsContainerImageUpdate,
+		pod.Annotations[fdbv1beta2.InPlaceImageUpdateAnnotation] != "",
+	)
 
 	// Check the sidecar image, to ensure the sidecar is running with the desired image.
 	sidecarImage, err := internal.GetSidecarImage(cluster, processGroupStatus.ProcessClass)
@@ -923,8 +927,11 @@ func validateProcessGroup(
 		processGroupStatus.UpdateCondition(fdbv1beta2.MissingPVC, incorrectPVC)
 	}
 
-	if pod.Status.Phase == corev1.PodPending &&
-		(len(pendingImages) == 0 || !internal.ContainersReadyExcept(pod, slices.Collect(maps.Keys(pendingImages)))) {
+	// Suppress PodPending while only updating auxiliary containers are not ready,
+	// so healthy FDB Pods are not replaced during an auxiliary image rollout.
+	suppressPending := len(pendingImages) > 0 &&
+		internal.ContainersReadyExcept(pod, slices.Collect(maps.Keys(pendingImages)))
+	if pod.Status.Phase == corev1.PodPending && !suppressPending {
 		processGroupStatus.UpdateCondition(fdbv1beta2.PodPending, true)
 		return nil
 	}

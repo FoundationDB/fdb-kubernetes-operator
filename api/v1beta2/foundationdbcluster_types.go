@@ -1119,8 +1119,8 @@ const (
 	// This condition can occur during the migration of the image type, the change of the image configuration
 	// for the sidecar or during version incompatible upgrades until the sidecar is updated to the new desired version.
 	IncorrectSidecarImage ProcessGroupConditionType = "IncorrectSidecarImage"
-	// UpdatingContainerImages keeps an auxiliary image rollout unreconciled without replacing healthy FDB processes
-	UpdatingContainerImages ProcessGroupConditionType = "UpdatingContainerImages"
+	// NeedsContainerImageUpdate represents a process group whose auxiliary container images are being updated in place.
+	NeedsContainerImageUpdate ProcessGroupConditionType = "NeedsContainerImageUpdate"
 	// ProcessHasHighRunLoopBusy represents a process group that has a high run loop busy value. A high run loop busy
 	// value can be caused by infrastructure issues or by overloaded processes.
 	ProcessHasHighRunLoopBusy ProcessGroupConditionType = "ProcessHasHighRunLoopBusy"
@@ -1146,7 +1146,7 @@ func AllProcessGroupConditionTypes() []ProcessGroupConditionType {
 		ProcessIsMarkedAsExcluded,
 		ProcessHasIOError,
 		IncorrectSidecarImage,
-		UpdatingContainerImages,
+		NeedsContainerImageUpdate,
 		ProcessHasHighRunLoopBusy,
 	}
 }
@@ -1192,8 +1192,8 @@ func GetProcessGroupConditionType(
 		return ProcessHasIOError, nil
 	case "IncorrectSidecarImage":
 		return IncorrectSidecarImage, nil
-	case "UpdatingContainerImages":
-		return UpdatingContainerImages, nil
+	case "NeedsContainerImageUpdate":
+		return NeedsContainerImageUpdate, nil
 	case "ProcessHasHighRunLoopBusy":
 		return ProcessHasHighRunLoopBusy, nil
 	}
