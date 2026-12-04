@@ -21,6 +21,7 @@
 package v1beta2
 
 import (
+	"iter"
 	"strings"
 )
 
@@ -60,6 +61,36 @@ const (
 func (pClass ProcessClass) IsStateful() bool {
 	return pClass == ProcessClassStorage || pClass.IsLogProcess() ||
 		pClass == ProcessClassCoordinator
+}
+
+// IsStateless returns true if the process class can only host stateless FDB roles, e.g. the cluster controller or the
+// proxies. Removing a process of such a class cannot reduce the fault tolerance of the storage or log subsystem. The
+// general class is not considered stateless, as it can host any role including storage servers.
+func (pClass ProcessClass) IsStateless() bool {
+	switch pClass {
+	case ProcessClassStateless,
+		ProcessClassClusterController,
+		ProcessClassProxy,
+		ProcessClassCommitProxy,
+		ProcessClassGrvProxy:
+		return true
+	default:
+		return false
+	}
+}
+
+// AllStateless returns true if all the provided process classes are stateless. It returns false if no process class is
+// provided, to make sure a caller doesn't relax any safety checks without any process to look at.
+func AllStateless(classes iter.Seq[ProcessClass]) bool {
+	found := false
+	for class := range classes {
+		if !class.IsStateless() {
+			return false
+		}
+		found = true
+	}
+
+	return found
 }
 
 // IsTransaction determines whether a process class could be part of the transaction system.

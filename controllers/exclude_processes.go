@@ -23,6 +23,7 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"time"
 
@@ -30,6 +31,7 @@ import (
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/internal/coordinator"
+	"github.com/FoundationDB/fdb-kubernetes-operator/v2/internal/removals"
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/fdbstatus"
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
@@ -64,7 +66,7 @@ func (e excludeProcesses) reconcile(
 	adminClient.WithValues()
 	// If the status is not cached, we have to fetch it.
 	if status == nil {
-		status, err = adminClient.GetStatus()
+		status, err = getDatabaseStatus(ctx, adminClient)
 		if err != nil {
 			return &requeue{curError: err, delayedRequeue: true}
 		}
@@ -122,11 +124,20 @@ func (e excludeProcesses) reconcile(
 		}
 	}
 
+	// If only stateless processes are excluded, we cap the minimum time since the last recovery, as waiting for the
+	// full duration would only delay the replacement, e.g. if the recoveries are caused by the processes that should be
+	// excluded. We don't skip the check completely, since excluding a process with a transaction system role can still
+	// trigger a recovery. The other safety checks still apply.
+	minimumRecoveryTime := r.MinimumRecoveryTimeForExclusion
+	if fdbv1beta2.AllStateless(maps.Keys(fdbProcessesToExcludeByClass)) {
+		minimumRecoveryTime = removals.MinimumRecoveryTimeForStatelessExclusion(minimumRecoveryTime)
+	}
+
 	// Make sure it's safe to exclude processes.
 	err = fdbstatus.CanSafelyExcludeProcessesWithRecoveryState(
 		cluster,
 		status,
-		r.MinimumRecoveryTimeForExclusion,
+		minimumRecoveryTime,
 	)
 	if err != nil {
 		return &requeue{curError: err, delayedRequeue: true, delay: 10 * time.Second}
