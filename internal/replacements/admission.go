@@ -20,7 +20,10 @@
 
 package replacements
 
-import fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
+import (
+	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
+	"github.com/go-logr/logr"
+)
 
 type surplusBudget struct {
 	limits    map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessGroupSurplusLimit
@@ -52,7 +55,10 @@ func newSurplusBudget(
 // tryReserve consumes capacity for a selected replacement. Call it after eligibility and concurrency
 // checks, immediately before marking the group for removal. The removal mark preserves the reservation
 // when the next selection pass reconstructs its budget from status.
-func (budget *surplusBudget) tryReserve(processClass fdbv1beta2.ProcessClass) bool {
+func (budget *surplusBudget) tryReserve(
+	logger logr.Logger,
+	processClass fdbv1beta2.ProcessClass,
+) bool {
 	surplus, limited := budget.limits[processClass]
 	if !limited {
 		return true
@@ -61,6 +67,15 @@ func (budget *surplusBudget) tryReserve(processClass fdbv1beta2.ProcessClass) bo
 	// deficits before admitting another replacement; each removal remains counted until retirement.
 	if budget.current[processClass] <= max(0, budget.desired[processClass]) &&
 		budget.allocated[processClass]-budget.current[processClass] >= int(surplus) {
+		logger.Info(
+			"Replacement is waiting for process group allocation headroom",
+			"limitReason", "surplus",
+			"processClass", processClass,
+			"currentCount", budget.current[processClass],
+			"allocatedCount", budget.allocated[processClass],
+			"desiredCount", max(0, budget.desired[processClass]),
+			"maxSurplusProcessGroups", surplus,
+		)
 		return false
 	}
 	budget.current[processClass]--

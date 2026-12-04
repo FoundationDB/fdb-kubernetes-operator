@@ -23,7 +23,6 @@ package controllers
 import (
 	"context"
 	"fmt"
-	"time"
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/fdbstatus"
@@ -90,8 +89,12 @@ func (a addProcessGroups) reconcile(
 				allocationBlocked = true
 				logger.Info(
 					"Process group allocation is limited by groups awaiting retirement",
+					"limitReason",
+					"surplus",
 					"processClass",
 					processClass,
+					"currentCount",
+					processCounts[processClass],
 					"desiredCount",
 					desiredCount,
 					"allocatedCount",
@@ -165,7 +168,7 @@ func (a addProcessGroups) reconcile(
 		return &requeue{
 			message:        "Process group allocation is waiting for groups to retire from status",
 			delayedRequeue: true,
-			delay:          30 * time.Second,
+			delay:          surplusRequeueDelay,
 		}
 	}
 

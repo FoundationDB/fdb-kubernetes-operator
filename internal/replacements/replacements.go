@@ -45,8 +45,10 @@ import (
 type Result struct {
 	// Changed reports whether any process groups were marked for removal and must be persisted.
 	Changed bool
-	// Pending reports whether selection found an eligible candidate blocked by an admission limit.
+	// Pending reports whether automatic selection found an eligible candidate blocked by a concurrency or fault-domain limit.
 	Pending bool
+	// SurplusPending reports whether selection found an eligible candidate blocked by its process class's surplus limit.
+	SurplusPending bool
 }
 
 // ReplaceMisconfiguredProcessGroups checks if the cluster has any misconfigured process groups that must be replaced.
@@ -68,7 +70,11 @@ func ReplaceMisconfiguredProcessGroups(
 	maxReplacements, _ := getReplacementInformation(cluster, cluster.GetMaxConcurrentReplacements())
 	for _, processGroup := range cluster.Status.ProcessGroups {
 		if maxReplacements <= 0 {
-			log.Info("Early abort, reached limit of concurrent replacements")
+			log.Info(
+				"Early abort, reached limit of concurrent replacements",
+				"limitReason",
+				"concurrency",
+			)
 			break
 		}
 
@@ -93,8 +99,11 @@ func ReplaceMisconfiguredProcessGroups(
 		if !needsReplacement {
 			continue
 		}
-		if !budget.tryReserve(processGroup.ProcessClass) {
-			result.Pending = true
+		if !budget.tryReserve(
+			log.WithValues("processGroupID", processGroup.ProcessGroupID),
+			processGroup.ProcessClass,
+		) {
+			result.SurplusPending = true
 			continue
 		}
 		processGroup.MarkForRemoval()

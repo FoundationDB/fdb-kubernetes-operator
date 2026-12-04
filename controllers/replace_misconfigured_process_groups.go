@@ -79,7 +79,7 @@ func (c replaceMisconfiguredProcessGroups) reconcile(
 		r.ReplaceOnSecurityContextChange,
 	)
 	if err != nil {
-		return &requeue{curError: err, delayedRequeue: true, delay: 30 * time.Second}
+		return &requeue{curError: err}
 	}
 
 	if result.Changed {
@@ -91,11 +91,11 @@ func (c replaceMisconfiguredProcessGroups) reconcile(
 		logger.Info("Replacements have been updated in the cluster status")
 	}
 
-	if result.Pending {
+	if result.SurplusPending {
 		return &requeue{
 			message:        "Replacements are waiting for process group allocation headroom",
 			delayedRequeue: true,
-			delay:          30 * time.Second,
+			delay:          surplusRequeueDelay,
 		}
 	}
 	return nil

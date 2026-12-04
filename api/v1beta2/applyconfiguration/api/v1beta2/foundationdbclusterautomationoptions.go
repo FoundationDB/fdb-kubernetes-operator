@@ -58,16 +58,10 @@ type FoundationDBClusterAutomationOptionsApplyConfiguration struct {
 	// set to 5 and we have 4 ongoing replacements (process groups marked with remove but not excluded) the
 	// operator is allowed to replace on further process group.
 	MaxConcurrentReplacements *int `json:"maxConcurrentReplacements,omitempty"`
-	// MaxSurplusProcessGroups limits new allocations per configured process class to its desired count plus
-	// the specified surplus. Omitted classes are unlimited; zero allows no surplus. Keys are processCounts classes.
-	// A zero allowance is invalid when the desired fault tolerance is zero. At the desired count, removal needs a
-	// successor before exclusion.
-	// Every group in status counts, including pending, removal-marked, and excluded groups, until the normal removal
-	// lifecycle retires its status entry. Resource deletion alone does not release capacity.
-	// Replacement admission reserves successor capacity; existing concurrency and deletion safeguards still apply.
-	// Resources missing from status are outside this count unless existing discovery restores their entries.
-	// Exhausting the cap can block recovery indefinitely, including while retirement waits after resources are deleted.
-	// This limits recorded group allocations, not storage bytes, and does not remove an existing backlog.
+	// MaxSurplusProcessGroups limits allocations per processCounts class to the desired count plus its allowance;
+	// omitted classes are unlimited and every group counts until its status entry is retired.
+	// Zero allows no surplus and is invalid with zero desired fault tolerance or a podUpdateStrategy that replaces the class.
+	// See https://github.com/FoundationDB/fdb-kubernetes-operator/blob/main/docs/manual/replacements_and_deletions.md#limiting-retained-process-groups.
 	MaxSurplusProcessGroups map[apiv1beta2.ProcessClass]apiv1beta2.ProcessGroupSurplusLimit `json:"maxSurplusProcessGroups,omitempty"`
 	// DeletionMode defines the deletion mode for this cluster. This can be
 	// PodUpdateModeNone, PodUpdateModeAll, PodUpdateModeZone or PodUpdateModeProcessGroup. The

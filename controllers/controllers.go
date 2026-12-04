@@ -49,6 +49,8 @@ const (
 	// podSchedulingDelayDuration determines how long we should delay a requeue
 	// of reconciliation when a pod is not ready.
 	podSchedulingDelayDuration = 15 * time.Second
+	// surplusRequeueDelay retries allocation and replacement admission while allowing cleanup to run.
+	surplusRequeueDelay = 10 * time.Second
 )
 
 // requeue provides a wrapper around different results from a subreconciler.

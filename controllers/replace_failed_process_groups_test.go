@@ -489,6 +489,7 @@ var _ = Describe("replace_failed_process_groups", func() {
 						Expect(result).NotTo(BeNil())
 						Expect(result.delayedRequeue).To(BeTrue())
 						Expect(result.message).To(Equal("More failed process groups are detected"))
+						Expect(result.delay).To(Equal(5 * time.Minute))
 					})
 
 					It("should not mark the process group for removal", func() {
@@ -1064,6 +1065,47 @@ var _ = Describe("replace_failed_process_groups", func() {
 								getRemovedProcessGroupIDs(cluster),
 							).To(ConsistOf([]fdbv1beta2.ProcessGroupID{processGroup.ProcessGroupID, secondProcessGroup.ProcessGroupID}))
 						})
+
+						When("surplus is limited to one process group", func() {
+							BeforeEach(func() {
+								cluster.Spec.AutomationOptions.MaxSurplusProcessGroups = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessGroupSurplusLimit{
+									fdbv1beta2.ProcessClassStorage: 1,
+								}
+								status := cluster.Status
+								Expect(k8sClient.Update(ctx.Background(), cluster)).To(Succeed())
+								cluster.Status = status
+							})
+
+							It(
+								"should persist one removal and promptly retry the remaining group",
+								func() {
+									Expect(result).NotTo(BeNil())
+									Expect(result.curError).NotTo(HaveOccurred())
+									Expect(result.delayedRequeue).To(BeFalse())
+									persisted := cluster.DeepCopy()
+									_, err := reloadCluster(persisted)
+									Expect(err).NotTo(HaveOccurred())
+									Expect(
+										getRemovedProcessGroupIDs(persisted),
+									).To(ConsistOf(processGroup.ProcessGroupID))
+
+									result = replaceFailedProcessGroups{}.reconcile(
+										ctx.Background(),
+										clusterReconciler,
+										cluster,
+										nil,
+										globalControllerLogger,
+									)
+									Expect(result).NotTo(BeNil())
+									Expect(result.curError).NotTo(HaveOccurred())
+									Expect(result.delayedRequeue).To(BeTrue())
+									Expect(result.delay).To(Equal(surplusRequeueDelay))
+									Expect(
+										getRemovedProcessGroupIDs(cluster),
+									).To(ConsistOf(processGroup.ProcessGroupID))
+								},
+							)
+						})
 					})
 				})
 
@@ -1076,6 +1118,7 @@ var _ = Describe("replace_failed_process_groups", func() {
 						Expect(result).NotTo(BeNil())
 						Expect(result.delayedRequeue).To(BeTrue())
 						Expect(result.message).To(Equal("More failed process groups are detected"))
+						Expect(result.delay).To(Equal(5 * time.Minute))
 					})
 
 					It("should not mark the process group for removal", func() {

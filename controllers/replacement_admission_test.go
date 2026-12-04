@@ -112,7 +112,7 @@ var _ = Describe("replacement surplus admission", func() {
 		Expect(
 			result.delayedRequeue,
 		).To(BeTrue(), "capacity waits must allow later cleanup reconcilers to run")
-		Expect(result.delay).To(BeNumerically(">", 0))
+		Expect(result.delay).To(Equal(surplusRequeueDelay))
 	}
 
 	DescribeTable("marks only replacements with room for their successors",

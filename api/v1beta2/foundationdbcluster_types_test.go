@@ -27,6 +27,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -35,6 +36,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	yamlutil "k8s.io/apimachinery/pkg/util/yaml"
 )
 
 var _ = Describe("[api] FoundationDBCluster", func() {
@@ -5130,6 +5132,75 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 	})
 
 	When("validating a cluster", func() {
+		DescribeTable(
+			"validates process group surplus limits",
+			func(limitsYAML string, redundancyMode RedundancyMode, strategy PodUpdateStrategy, expectedError string) {
+				strategyYAML := ""
+				if strategy != "" {
+					strategyYAML = fmt.Sprintf("\n    podUpdateStrategy: %q", strategy)
+				}
+				manifest := fmt.Sprintf(`spec:
+  version: %s
+  databaseConfiguration:
+    storage_engine: ssd-2
+    redundancy_mode: %q
+  automationOptions:%s
+    maxSurplusProcessGroups: %s
+`, Versions.Default.String(), redundancyMode, strategyYAML, limitsYAML)
+				cluster := &FoundationDBCluster{}
+				decoder := yamlutil.NewYAMLOrJSONDecoder(strings.NewReader(manifest), 1024)
+				Expect(decoder.Decode(cluster)).To(Succeed())
+				if expectedError == "" {
+					Expect(cluster.Validate(nil)).To(Succeed())
+					return
+				}
+				Expect(cluster.Validate(nil)).To(MatchError(ContainSubstring(expectedError)))
+			},
+			Entry("zero storage and positive transaction limits with the default update strategy",
+				"{storage: 0, log: 2}", RedundancyModeUnset, PodUpdateStrategy(""), ""),
+			Entry(
+				"the default update strategy requires positive transaction capacity",
+				"{log: 0}",
+				RedundancyModeUnset,
+				PodUpdateStrategy(""),
+				"maxSurplusProcessGroups[log] must be positive when podUpdateStrategy replaces the process class",
+			),
+			Entry(
+				"explicit transaction replacement requires positive capacity",
+				"{log: 0}",
+				RedundancyModeUnset,
+				PodUpdateStrategyTransactionReplacement,
+				"maxSurplusProcessGroups[log] must be positive when podUpdateStrategy replaces the process class",
+			),
+			Entry(
+				"replacing all classes requires positive storage capacity",
+				"{storage: 0}",
+				RedundancyModeUnset,
+				PodUpdateStrategyReplacement,
+				"maxSurplusProcessGroups[storage] must be positive when podUpdateStrategy replaces the process class",
+			),
+			Entry("deleting pods permits zero allowances when fault tolerance is positive",
+				"{storage: 0, log: 0}", RedundancyModeUnset, PodUpdateStrategyDelete, ""),
+			Entry(
+				"zero allowance is invalid without fault tolerance even when deleting pods",
+				"{storage: 0}",
+				RedundancyModeSingle,
+				PodUpdateStrategyDelete,
+				"maxSurplusProcessGroups[storage] must be positive when desired fault tolerance is zero",
+			),
+			Entry("positive allowances permit replacements without fault tolerance",
+				"{storage: 1, log: 1}", RedundancyModeSingle, PodUpdateStrategyReplacement, ""),
+			Entry("negative limits are invalid",
+				"{storage: -1}", RedundancyModeUnset, PodUpdateStrategy(""),
+				"maxSurplusProcessGroups[storage] must be nonnegative"),
+			Entry("unknown classes cannot silently leave the intended class uncapped",
+				"{storag: 1}", RedundancyModeUnset, PodUpdateStrategy(""),
+				"maxSurplusProcessGroups[storag] is not a supported process class"),
+			Entry("the general template class is not an allocatable process class",
+				"{general: 1}", RedundancyModeUnset, PodUpdateStrategy(""),
+				"maxSurplusProcessGroups[general] is not a supported process class"),
+		)
+
 		DescribeTable("it should return if the cluster is valid",
 			func(cluster *FoundationDBCluster, expected error) {
 				if expected == nil {

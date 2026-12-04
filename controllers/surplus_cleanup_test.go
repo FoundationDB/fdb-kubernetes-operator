@@ -23,6 +23,7 @@ package controllers
 import (
 	"context"
 	"slices"
+	"time"
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/internal"
@@ -36,6 +37,145 @@ import (
 )
 
 var _ = Describe("surplus cap cleanup during full reconciliation", func() {
+	It(
+		"rolls out transaction system Pods in batches while waiting for successor readiness",
+		func() {
+			ctx := context.Background()
+			classes := []fdbv1beta2.ProcessClass{
+				fdbv1beta2.ProcessClassLog,
+				fdbv1beta2.ProcessClassStateless,
+			}
+			cluster := internal.CreateDefaultCluster()
+			cluster.Spec.AutomationOptions.PodUpdateStrategy = fdbv1beta2.PodUpdateStrategyTransactionReplacement
+			cluster.Spec.AutomationOptions.Replacements.FailureDetectionTimeSeconds = new(600)
+			cluster.Spec.AutomationOptions.MaxSurplusProcessGroups = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessGroupSurplusLimit{
+				fdbv1beta2.ProcessClassLog:       1,
+				fdbv1beta2.ProcessClassStateless: 1,
+			}
+			Expect(setupClusterForTest(cluster)).To(Succeed())
+			adminClient, err := mock.NewMockAdminClientUncast(cluster, k8sClient)
+			Expect(err).NotTo(HaveOccurred())
+			originalGroups := make(map[fdbv1beta2.ProcessClass][]*fdbv1beta2.ProcessGroupStatus)
+			for _, processClass := range classes {
+				originalGroups[processClass] = cluster.Status.ProcessGroupsByProcessClass(
+					processClass,
+				)
+				Expect(len(originalGroups[processClass])).To(BeNumerically(">", 1))
+				cluster.Spec.Processes[processClass] = fdbv1beta2.ProcessSettings{
+					PodTemplate: &corev1.PodTemplateSpec{
+						Spec: corev1.PodSpec{
+							NodeSelector: map[string]string{"placement": "updated"},
+						},
+					},
+				}
+			}
+			Expect(k8sClient.Update(ctx, cluster)).To(Succeed())
+
+			reconcileOnce := func() bool {
+				GinkgoHelper()
+				result, err := reconcileObject(clusterReconciler, cluster.ObjectMeta, 0)
+				Expect(err).NotTo(HaveOccurred())
+				_, err = reloadCluster(cluster)
+				Expect(err).NotTo(HaveOccurred())
+				for _, processClass := range classes {
+					groups := cluster.Status.ProcessGroupsByProcessClass(processClass)
+					Expect(len(groups)).To(BeNumerically("<=", len(originalGroups[processClass])+1))
+				}
+				return result.RequeueAfter == 0
+			}
+
+			By(
+				"waiting for the first successor instead of excluding either transaction class early",
+			)
+			clusterReconciler.SimulationOptions.SimulateTime = false
+			Expect(reconcileOnce()).To(BeFalse())
+			Expect(adminClient.ExcludedAddresses).To(BeEmpty())
+			var successorID fdbv1beta2.ProcessGroupID
+			for _, group := range cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassLog) {
+				if fdbv1beta2.FindProcessGroupByID(
+					originalGroups[fdbv1beta2.ProcessClassLog],
+					group.ProcessGroupID,
+				) == nil {
+					successorID = group.ProcessGroupID
+				}
+			}
+			Expect(successorID).NotTo(BeEmpty())
+			adminClient.MockMissingProcessGroup(successorID, true)
+			for range 2 {
+				Expect(reconcileOnce()).To(BeFalse())
+				Expect(adminClient.ExcludedAddresses).To(BeEmpty())
+				for _, processClass := range classes {
+					groups := cluster.Status.ProcessGroupsByProcessClass(processClass)
+					Expect(groups).To(HaveLen(len(originalGroups[processClass]) + 1))
+					for _, original := range originalGroups[processClass] {
+						group := fdbv1beta2.FindProcessGroupByID(groups, original.ProcessGroupID)
+						Expect(group).NotTo(BeNil())
+						Expect(group.IsExcluded()).To(BeFalse())
+					}
+				}
+			}
+			Expect(
+				fdbv1beta2.FindProcessGroupByID(cluster.Status.ProcessGroups, successorID).
+					GetConditionTime(fdbv1beta2.MissingProcesses),
+			).NotTo(BeNil())
+			for _, group := range cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStateless) {
+				Expect(group.GetConditionTime(fdbv1beta2.MissingProcesses)).To(BeNil())
+			}
+
+			By(
+				"reusing the surplus slot until every Pod has the new spec and all predecessors retire",
+			)
+			adminClient.MockMissingProcessGroup(successorID, false)
+			Expect(reconcileOnce()).To(BeFalse())
+			Expect(adminClient.ExcludedAddresses).NotTo(BeEmpty())
+			// Readiness has released exclusion; skip the mock's unrelated Pod-uptime waits for the remaining batches.
+			clusterReconciler.SimulationOptions.SimulateTime = true
+			var completed bool
+			for range 50 {
+				if reconcileOnce() {
+					completed = true
+					break
+				}
+			}
+			Expect(completed).To(BeTrue())
+			for _, processClass := range classes {
+				groups := cluster.Status.ProcessGroupsByProcessClass(processClass)
+				Expect(groups).To(HaveLen(len(originalGroups[processClass])))
+				pods := &corev1.PodList{}
+				Expect(
+					k8sClient.List(
+						ctx,
+						pods,
+						internal.GetPodListOptions(cluster, processClass, "")...),
+				).To(Succeed())
+				Expect(pods.Items).To(HaveLen(len(groups)))
+				for _, pod := range pods.Items {
+					Expect(pod.Spec.NodeSelector).To(HaveKeyWithValue("placement", "updated"))
+				}
+				for _, original := range originalGroups[processClass] {
+					Expect(
+						fdbv1beta2.FindProcessGroupByID(groups, original.ProcessGroupID),
+					).To(BeNil())
+					key := client.ObjectKey{
+						Namespace: cluster.Namespace,
+						Name:      original.GetPodName(cluster),
+					}
+					Expect(
+						k8serrors.IsNotFound(k8sClient.Get(ctx, key, &corev1.Pod{})),
+					).To(BeTrue())
+					if processClass.IsStateful() {
+						key.Name = original.GetPvcName(cluster)
+						Expect(
+							k8serrors.IsNotFound(
+								k8sClient.Get(ctx, key, &corev1.PersistentVolumeClaim{}),
+							),
+						).To(BeTrue())
+					}
+				}
+			}
+		},
+	)
+
 	It("completes unexcluded manual removals with one surplus slot and no fault tolerance", func() {
 		ctx := context.Background()
 		cluster := internal.CreateDefaultCluster()
@@ -92,44 +232,54 @@ var _ = Describe("surplus cap cleanup during full reconciliation", func() {
 		}
 	})
 
-	It(
-		"retains excluded resources while degraded and restores capacity after status retirement",
-		func() {
+	DescribeTable(
+		"retains failed manual removals within the cap while waiting for replication",
+		func(increaseAllowance bool) {
 			ctx := context.Background()
-			const desiredLogs = 4
+			const desiredStorage = 4
 			cluster := internal.CreateDefaultCluster()
-			cluster.Spec.ProcessCounts.Log = desiredLogs
+			cluster.Spec.ProcessCounts.Storage = desiredStorage
+			cluster.Spec.DatabaseConfiguration.RedundancyMode = fdbv1beta2.RedundancyModeDouble
+			cluster.Spec.AutomationOptions.Replacements.Enabled = new(false)
 			cluster.Spec.AutomationOptions.MaxSurplusProcessGroups = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessGroupSurplusLimit{
-				fdbv1beta2.ProcessClassLog: 0,
+				fdbv1beta2.ProcessClassStorage: 0,
 			}
 			Expect(setupClusterForTest(cluster)).To(Succeed())
+			Expect(cluster.DesiredFaultTolerance()).To(Equal(1))
 			adminClient, err := mock.NewMockAdminClientUncast(cluster, k8sClient)
 			Expect(err).NotTo(HaveOccurred())
 			status, err := adminClient.GetStatus()
 			Expect(err).NotTo(HaveOccurred())
 			coordinators := fdbstatus.GetCoordinatorsFromStatus(status)
 
-			originalIDs := make([]fdbv1beta2.ProcessGroupID, 0, desiredLogs)
+			originalIDs := make([]fdbv1beta2.ProcessGroupID, 0, desiredStorage)
 			var removedGroup *fdbv1beta2.ProcessGroupStatus
-			for _, group := range cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassLog) {
+			for _, group := range cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage) {
 				originalIDs = append(originalIDs, group.ProcessGroupID)
 				if _, coordinator := coordinators[string(group.ProcessGroupID)]; !coordinator &&
 					removedGroup == nil {
 					removedGroup = group
 				}
 			}
-			Expect(originalIDs).To(HaveLen(desiredLogs))
+			Expect(originalIDs).To(HaveLen(desiredStorage))
 			Expect(removedGroup).NotTo(BeNil())
 			removedID := removedGroup.ProcessGroupID
-			// An unexcluded group may need replacement capacity before cleanup is safe; a zero cap does not bypass that check.
-			removedGroup.MarkForRemoval()
-			removedGroup.SetExclude()
-			adminClient.ExcludedAddresses[removedGroup.GetExclusionString()] = fdbv1beta2.None{}
+			Expect(removedGroup.IsExcluded()).To(BeFalse())
+			cluster.Spec.ProcessGroupsToRemove = []fdbv1beta2.ProcessGroupID{removedID}
+			Expect(k8sClient.Update(ctx, cluster)).To(Succeed())
+			removedGroup = fdbv1beta2.FindProcessGroupByID(cluster.Status.ProcessGroups, removedID)
+			removedGroup.UpdateCondition(fdbv1beta2.MissingProcesses, true)
+			removedGroup.UpdateConditionTime(
+				fdbv1beta2.MissingProcesses,
+				time.Now().Add(-10*time.Minute).Unix(),
+			)
 			Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
+			adminClient.MockMissingProcessGroup(removedID, true)
+			clusterReconciler.SimulationOptions.SimulateTime = false
 
-			assertLogResources := func(expected []fdbv1beta2.ProcessGroupID) {
+			assertStorageResources := func(expected []fdbv1beta2.ProcessGroupID) {
 				GinkgoHelper()
-				options := internal.GetPodListOptions(cluster, fdbv1beta2.ProcessClassLog, "")
+				options := internal.GetPodListOptions(cluster, fdbv1beta2.ProcessClassStorage, "")
 				pods := &corev1.PodList{}
 				pvcs := &corev1.PersistentVolumeClaimList{}
 				Expect(k8sClient.List(ctx, pods, options...)).To(Succeed())
@@ -170,52 +320,81 @@ var _ = Describe("surplus cap cleanup during full reconciliation", func() {
 			status, err = adminClient.GetStatus()
 			Expect(err).NotTo(HaveOccurred())
 			Expect(status.Client.DatabaseStatus.Available).To(BeTrue())
+			Expect(
+				fdbstatus.HasDesiredFaultToleranceFromStatus(testLogger, status, cluster),
+			).To(BeFalse())
 
 			By("preserving the deletion safeguard and the allocation cap across repeated retries")
 			for range 3 {
 				reconcileOnce()
-				assertLogResources(originalIDs)
+				assertStorageResources(originalIDs)
 				Expect(
-					cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassLog),
-				).To(HaveLen(desiredLogs))
+					cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage),
+				).To(HaveLen(desiredStorage))
 				group := fdbv1beta2.FindProcessGroupByID(cluster.Status.ProcessGroups, removedID)
 				Expect(group).NotTo(BeNil())
 				Expect(group.IsMarkedForRemoval()).To(BeTrue())
 				Expect(group.IsExcluded()).To(BeTrue())
 			}
 
+			allocatedIDs := originalIDs
+			if increaseAllowance {
+				By("allocating one successor only after an explicit allowance increase")
+				cluster.Spec.AutomationOptions.MaxSurplusProcessGroups[fdbv1beta2.ProcessClassStorage] = 1
+				Expect(k8sClient.Update(ctx, cluster)).To(Succeed())
+				reconcileOnce()
+				allocatedIDs = make([]fdbv1beta2.ProcessGroupID, 0, desiredStorage+1)
+				for _, group := range cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage) {
+					allocatedIDs = append(allocatedIDs, group.ProcessGroupID)
+				}
+				Expect(allocatedIDs).To(HaveLen(desiredStorage + 1))
+				Expect(allocatedIDs).To(ContainElements(originalIDs))
+				for range 2 {
+					reconcileOnce()
+					assertStorageResources(allocatedIDs)
+					Expect(
+						cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage),
+					).To(HaveLen(desiredStorage + 1))
+				}
+			}
+
 			By(
-				"reaching cleanup despite the full cap, and retiring the group before any replacement",
+				"reaching cleanup at the full cap once replication permits status retirement",
 			)
+			// Allocating a successor does not simulate FoundationDB restoring replication.
 			adminClient.TeamTracker = nil
 			reconcileOnce()
 			survivingIDs := slices.DeleteFunc(
-				slices.Clone(originalIDs),
+				slices.Clone(allocatedIDs),
 				func(id fdbv1beta2.ProcessGroupID) bool {
 					return id == removedID
 				},
 			)
-			assertLogResources(survivingIDs)
+			assertStorageResources(survivingIDs)
 			Expect(
-				cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassLog),
-			).To(HaveLen(desiredLogs - 1))
+				cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage),
+			).To(HaveLen(len(allocatedIDs) - 1))
 			Expect(
 				fdbv1beta2.FindProcessGroupByID(cluster.Status.ProcessGroups, removedID),
 			).To(BeNil())
 
 			By("restoring the desired count after status retirement releases capacity")
+			// Retirement completed with missing-process checks enabled; skip unrelated mock Pod-uptime waits.
+			clusterReconciler.SimulationOptions.SimulateTime = true
 			result, err := reconcileCluster(cluster)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.RequeueAfter).To(BeZero())
 			_, err = reloadCluster(cluster)
 			Expect(err).NotTo(HaveOccurred())
-			restoredIDs := make([]fdbv1beta2.ProcessGroupID, 0, desiredLogs)
-			for _, group := range cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassLog) {
+			restoredIDs := make([]fdbv1beta2.ProcessGroupID, 0, desiredStorage)
+			for _, group := range cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage) {
 				restoredIDs = append(restoredIDs, group.ProcessGroupID)
 			}
-			Expect(restoredIDs).To(HaveLen(desiredLogs))
+			Expect(restoredIDs).To(HaveLen(desiredStorage))
 			Expect(restoredIDs).NotTo(ContainElement(removedID))
-			assertLogResources(restoredIDs)
+			assertStorageResources(restoredIDs)
 		},
+		Entry("when replication recovers without raising the cap", false),
+		Entry("when an operator raises the cap before replication recovers", true),
 	)
 })

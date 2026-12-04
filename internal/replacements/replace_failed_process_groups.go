@@ -247,12 +247,14 @@ func ReplaceFailedProcessGroups(
 			maxReplacements,
 			faultDomainsWithReplacements,
 			processGroup.FaultDomain,
-		) || !budget.tryReserve(processGroup.ProcessClass) {
+		) {
 			// If there are more processes that should be replaced but we hit the replace limit, we want to make sure
 			// the controller queues another reconciliation to eventually replace this failed process group.
 			result.Pending = true
 			logger.Info(
 				"Detected replace process group but cannot replace it because we hit the replacement limit",
+				"limitReason",
+				"concurrency",
 				"processGroupID",
 				processGroup.ProcessGroupID,
 				"failureCondition",
@@ -267,6 +269,13 @@ func ReplaceFailedProcessGroups(
 					time.Unix(failureTime, 0).UTC().String(),
 				),
 			)
+			continue
+		}
+		if !budget.tryReserve(
+			logger.WithValues("processGroupID", processGroup.ProcessGroupID),
+			processGroup.ProcessClass,
+		) {
+			result.SurplusPending = true
 			continue
 		}
 
