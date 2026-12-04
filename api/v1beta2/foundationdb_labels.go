@@ -65,6 +65,10 @@ const (
 	// ImageTypeAnnotation is an annotation key that specifies the image type of the Pod.
 	ImageTypeAnnotation = "foundationdb.org/image-type"
 
+	// InPlaceImageUpdateAnnotation is an annotation key that persists the auxiliary containers
+	// awaiting kubelet confirmation during an in-place image update.
+	InPlaceImageUpdateAnnotation = "foundationdb.org/in-place-image-update"
+
 	// FDBProcessGroupIDLabel represents the label that is used to represent a instance ID
 	FDBProcessGroupIDLabel = "foundationdb.org/fdb-process-group-id"
 
