@@ -140,7 +140,9 @@ for the selected containers to run the requested images and become ready before 
 FDB-managed containers and init containers cannot be selected. The default list is empty.
 Use readiness probes that reflect when an auxiliary container is ready. Once the requested
 image has been observed in a new, ready execution, later failures use normal failure handling.
-A rollback to the original image can finish without a restart if that execution is still running.
+If a rollout is reverted to the original image before kubelet has replaced the running container
+(for example, while a bad image tag is failing to pull), kubelet keeps the existing container
+running and the operator completes the rollback without waiting for a new container restart.
 
 Only image changes qualify. Adding or removing containers, or changing arguments, environment,
 resources or other Pod spec fields, follows the configured `podUpdateStrategy`.

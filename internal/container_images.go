@@ -1,8 +1,6 @@
 /*
  * container_images.go
  *
- * (c) Copyright 2026 Palantir Technologies Inc. All rights reserved.
- *
  * This source file is part of the FoundationDB open source project
  *
  * Copyright 2018-2026 Apple Inc. and the FoundationDB project authors
@@ -32,9 +30,6 @@ import (
 	"github.com/distribution/reference"
 	corev1 "k8s.io/api/core/v1"
 )
-
-// InPlaceImageUpdateAnnotation persists the containers awaiting kubelet confirmation across operator restarts
-const InPlaceImageUpdateAnnotation = "foundationdb.org/in-place-image-update"
 
 // GetInPlaceImageUpdates verifies the previous rendered spec before allowing only selected image changes
 func GetInPlaceImageUpdates(
@@ -90,7 +85,7 @@ func RecordImageUpdates(
 		}
 		previous, exists := pending[container.Name]
 		observed := PendingImageUpdate{}
-		if status := findContainerStatus(pod, container.Name); status != nil {
+		if status := getContainerStatus(pod, container.Name); status != nil {
 			observed.ContainerID = status.ContainerID
 			switch {
 			case exists && previous.ContainerID == status.ContainerID:
@@ -109,13 +104,13 @@ func GetPendingImageUpdates(
 	pod *corev1.Pod,
 ) (map[string]PendingImageUpdate, error) {
 	pending := make(map[string]PendingImageUpdate)
-	if value := pod.Annotations[InPlaceImageUpdateAnnotation]; value != "" {
+	if value := pod.Annotations[fdbv1beta2.InPlaceImageUpdateAnnotation]; value != "" {
 		if err := json.Unmarshal([]byte(value), &pending); err != nil {
 			return nil, fmt.Errorf("invalid pending image updates on Pod %s: %w", pod.Name, err)
 		}
 	}
 	if pending == nil {
-		pending = make(map[string]PendingImageUpdate)
+		return make(map[string]PendingImageUpdate), nil
 	}
 	for name := range pending {
 		if !cluster.AllowsInPlaceImageUpdate(name) {
@@ -125,7 +120,7 @@ func GetPendingImageUpdates(
 	return pending, nil
 }
 
-// ImageUpdateAnnotation encodes pending updates, using an empty value to remove the annotation
+// ImageUpdateAnnotation encodes pending updates, use an empty value to remove the annotation
 func ImageUpdateAnnotation(pending map[string]PendingImageUpdate) (string, error) {
 	if len(pending) == 0 {
 		return "", nil
@@ -134,13 +129,13 @@ func ImageUpdateAnnotation(pending map[string]PendingImageUpdate) (string, error
 	return string(value), err
 }
 
-// ContainersReadyExcept requires status for every container outside the supplied update set
+// ContainersReadyExcept requires status for every container outside the supplied update set to be ready and running.
 func ContainersReadyExcept(pod *corev1.Pod, updating []string) bool {
 	for _, container := range pod.Spec.Containers {
 		if slices.Contains(updating, container.Name) {
 			continue
 		}
-		status := findContainerStatus(pod, container.Name)
+		status := getContainerStatus(pod, container.Name)
 		if status == nil || !status.Ready || status.State.Running == nil {
 			return false
 		}
@@ -155,7 +150,7 @@ func InPlaceImagesReady(pod *corev1.Pod, pending map[string]PendingImageUpdate) 
 			pod.Spec.Containers,
 			func(container corev1.Container) bool { return container.Name == name },
 		)
-		status := findContainerStatus(pod, name)
+		status := getContainerStatus(pod, name)
 		if index < 0 || status == nil {
 			return false
 		}
@@ -169,7 +164,7 @@ func InPlaceImagesReady(pod *corev1.Pod, pending map[string]PendingImageUpdate) 
 	return true
 }
 
-func findContainerStatus(pod *corev1.Pod, name string) *corev1.ContainerStatus {
+func getContainerStatus(pod *corev1.Pod, name string) *corev1.ContainerStatus {
 	for index := range pod.Status.ContainerStatuses {
 		if pod.Status.ContainerStatuses[index].Name == name {
 			return &pod.Status.ContainerStatuses[index]

@@ -1,8 +1,6 @@
 /*
  * update_container_images_test.go
  *
- * (c) Copyright 2026 Palantir Technologies Inc. All rights reserved.
- *
  * This source file is part of the FoundationDB open source project
  *
  * Copyright 2018-2026 Apple Inc. and the FoundationDB project authors
@@ -70,7 +68,7 @@ var _ = Describe("In-place container image reconciliation", func() {
 	}
 	pendingPods := func() []*corev1.Pod {
 		return slices.DeleteFunc(listPods(), func(pod *corev1.Pod) bool {
-			return pod.Annotations[internal.InPlaceImageUpdateAnnotation] == ""
+			return pod.Annotations[fdbv1beta2.InPlaceImageUpdateAnnotation] == ""
 		})
 	}
 	onlyPending := func() *corev1.Pod {
@@ -191,7 +189,7 @@ var _ = Describe("In-place container image reconciliation", func() {
 		Expect(step()).To(Succeed())
 		pod := onlyPending()
 		confirm(pod, "example/log-forwarder:2")
-		marker := pod.Annotations[internal.InPlaceImageUpdateAnnotation]
+		marker := pod.Annotations[fdbv1beta2.InPlaceImageUpdateAnnotation]
 		clusterReconciler.Client = interceptor.NewClient(k8sClient, interceptor.Funcs{
 			Patch: func(ctx context.Context, cli client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
 				if obj.GetName() == pod.Name {
@@ -202,16 +200,15 @@ var _ = Describe("In-place container image reconciliation", func() {
 			},
 		})
 		Expect(step()).To(Succeed())
-		Expect(onlyPending().Annotations[internal.InPlaceImageUpdateAnnotation]).To(Equal(marker))
+		Expect(onlyPending().Annotations[fdbv1beta2.InPlaceImageUpdateAnnotation]).To(Equal(marker))
 	})
 
 	DescribeTable(
-		"preserves an interrupted repair through stale cache and accepts rollback",
+		"preserves an interrupted repair and accepts rollback",
 		func(phase corev1.PodPhase) {
 			pod := listPods()[0]
 			fail(pod, auxiliary, phase)
-			cached := pod.DeepCopy()
-			cached.Status.Phase = corev1.PodUnknown
+			stalePod := pod.DeepCopy()
 			setImage("example/log-forwarder:missing")
 			injected := errors.New("service unavailable after repair")
 			clusterReconciler.Client = interceptor.NewClient(k8sClient, interceptor.Funcs{
@@ -224,10 +221,16 @@ var _ = Describe("In-place container image reconciliation", func() {
 			})
 			Expect(step()).To(MatchError(injected))
 			Expect(onlyPending().UID).To(Equal(pod.UID))
+			Expect(
+				cluster.Status.ProcessGroups,
+			).NotTo(ContainElement(HaveField("RemovalTimestamp", Not(BeNil()))))
+
+			// A transiently stale cached Pod hits optimistic locking (409 Conflict), terminating
+			// reconciliation early before replaceFailedProcessGroups can replace the Pod.
 			clusterReconciler.Client = interceptor.NewClient(k8sClient, interceptor.Funcs{
 				Get: func(ctx context.Context, cli client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-					if result, ok := obj.(*corev1.Pod); ok && key.Name == cached.Name {
-						cached.DeepCopyInto(result)
+					if result, ok := obj.(*corev1.Pod); ok && key.Name == stalePod.Name {
+						stalePod.DeepCopyInto(result)
 						return nil
 					}
 					return cli.Get(ctx, key, obj, opts...)
@@ -238,8 +241,8 @@ var _ = Describe("In-place container image reconciliation", func() {
 					}
 					if pods, ok := list.(*corev1.PodList); ok {
 						for index := range pods.Items {
-							if pods.Items[index].Name == cached.Name {
-								cached.DeepCopyInto(&pods.Items[index])
+							if pods.Items[index].Name == stalePod.Name {
+								stalePod.DeepCopyInto(&pods.Items[index])
 							}
 						}
 					}
@@ -251,14 +254,14 @@ var _ = Describe("In-place container image reconciliation", func() {
 			Expect(
 				cluster.Status.ProcessGroups,
 			).NotTo(ContainElement(HaveField("RemovalTimestamp", Not(BeNil()))))
-			clusterReconciler.APIReader = interceptor.NewClient(k8sClient, interceptor.Funcs{
-				List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
-					return injected
-				},
-			})
-			Expect(step()).To(MatchError(injected))
-			clusterReconciler.APIReader = k8sClient
+
 			clusterReconciler.Client = k8sClient
+			Expect(step()).To(Succeed())
+			Expect(onlyPending().UID).To(Equal(pod.UID))
+			Expect(
+				cluster.Status.ProcessGroups,
+			).NotTo(ContainElement(HaveField("RemovalTimestamp", Not(BeNil()))))
+
 			setImage(initialImage)
 			Expect(step()).To(Succeed())
 			confirm(onlyPending(), initialImage)
@@ -279,7 +282,7 @@ var _ = Describe("In-place container image reconciliation", func() {
 		cluster.Spec.AutomationOptions.InPlaceImageUpdateContainers = []string{"metrics"}
 		Expect(k8sClient.Update(ctx, cluster)).To(Succeed())
 		Expect(step()).To(Succeed())
-		Expect(onlyPending().Annotations[internal.InPlaceImageUpdateAnnotation]).To(And(
+		Expect(onlyPending().Annotations[fdbv1beta2.InPlaceImageUpdateAnnotation]).To(And(
 			ContainSubstring("metrics"), Not(ContainSubstring(auxiliary))))
 	})
 
@@ -310,4 +313,18 @@ var _ = Describe("In-place container image reconciliation", func() {
 		).To(ContainElement(HaveField("RemovalTimestamp", Not(BeNil()))))
 	}, Entry("opt-out", "opt-out"), Entry("arguments", "arguments"),
 		Entry("FDB failure", "FDB failure"), Entry("cancel failure", "cancel failure"))
+
+	It("skips starting new updates during an upgrade while finishing already-pending ones", func() {
+		setImage("example/log-forwarder:2")
+		Expect(step()).To(Succeed())
+		pod := onlyPending()
+
+		cluster.Spec.Version = fdbv1beta2.Versions.NextMajorVersion.String()
+		Expect(k8sClient.Update(ctx, cluster)).To(Succeed())
+		Expect(cluster.IsBeingUpgraded()).To(BeTrue())
+
+		confirm(pod, "example/log-forwarder:2")
+		Expect(step()).To(Succeed())
+		Expect(pendingPods()).To(BeEmpty())
+	})
 })

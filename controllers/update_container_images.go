@@ -1,8 +1,6 @@
 /*
  * update_container_images.go
  *
- * (c) Copyright 2026 Palantir Technologies Inc. All rights reserved.
- *
  * This source file is part of the FoundationDB open source project
  *
  * Copyright 2018-2026 Apple Inc. and the FoundationDB project authors
@@ -47,16 +45,21 @@ func (updateContainerImages) reconcile(
 	_ *fdbv1beta2.FoundationDBStatus,
 	logger logr.Logger,
 ) *requeue {
-	enabled := len(cluster.Spec.AutomationOptions.InPlaceImageUpdateContainers) > 0
-	if !enabled &&
-		!slices.ContainsFunc(
-			cluster.Status.ProcessGroups,
-			func(group *fdbv1beta2.ProcessGroupStatus) bool {
-				return group.GetConditionTime(fdbv1beta2.UpdatingContainerImages) != nil
-			},
-		) {
+	// Still run cleanup if a previous rollout left pending annotations to clear after the policy was removed
+	// or before an upgrade started.
+	hasPending := slices.ContainsFunc(
+		cluster.Status.ProcessGroups,
+		func(group *fdbv1beta2.ProcessGroupStatus) bool {
+			return group.GetConditionTime(fdbv1beta2.NeedsContainerImageUpdate) != nil
+		},
+	)
+	if len(cluster.Spec.AutomationOptions.InPlaceImageUpdateContainers) == 0 && !hasPending {
 		return nil
 	}
+	if cluster.IsBeingUpgraded() && !hasPending {
+		return nil
+	}
+
 	manager, ok := r.PodLifecycleManager.(podmanager.PodLifecycleManagerWithContainerImageUpdates)
 	if !ok {
 		return &requeue{
@@ -65,87 +68,77 @@ func (updateContainerImages) reconcile(
 			),
 		}
 	}
-	if r.APIReader == nil {
-		return &requeue{
-			curError: fmt.Errorf("in-place container image updates require an API reader"),
-		}
-	}
-	// Live state must also protect accepted repairs from failure replacement after an interrupted reconciliation
-	pods, err := manager.GetPodsForImageUpdate(
+
+	pods, err := r.PodLifecycleManager.GetPods(
 		ctx,
-		r.APIReader,
+		r,
 		cluster,
 		internal.GetPodListOptions(cluster, "", "")...)
 	if err != nil {
 		return &requeue{curError: err}
 	}
-	byGroup := make(map[fdbv1beta2.ProcessGroupID]*containerImageUpdate, len(pods))
-	pendingPods := 0
+	podsByProcessGroupID := make(map[fdbv1beta2.ProcessGroupID]*corev1.Pod, len(pods))
 	for _, pod := range pods {
-		id := internal.GetProcessGroupIDFromMeta(cluster, pod.ObjectMeta)
-		pending, parseErr := internal.GetPendingImageUpdates(cluster, pod)
-		if parseErr != nil {
-			return &requeue{curError: parseErr}
-		}
-		if len(pending) > 0 && !cluster.ProcessGroupIsBeingRemoved(id) {
-			pendingPods++
-		}
-		group := fdbv1beta2.FindProcessGroupByID(cluster.Status.ProcessGroups, id)
-		byGroup[id] = &containerImageUpdate{pod: pod, group: group, pending: pending}
-		if group != nil {
-			suppressImageUpdateFailures(group, pod, pending)
-		}
+		podsByProcessGroupID[internal.GetProcessGroupIDFromMeta(cluster, pod.ObjectMeta)] = pod
 	}
-	wait := &requeue{
+
+	defaultRequeue := &requeue{
 		message:        "Waiting for auxiliary container images",
 		delayedRequeue: true,
 		delay:          5 * time.Second,
-	}
-	if enabled && internal.GetHeadlessService(cluster) != nil {
-		service := &corev1.Service{}
-		err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(cluster), service)
-		if k8serrors.IsNotFound(err) {
-			return wait
-		}
-		if err != nil {
-			return &requeue{curError: err}
-		}
-		if !service.Spec.PublishNotReadyAddresses {
-			return wait
-		}
 	}
 	updateMarker := func(pod *corev1.Pod, marker string) error {
 		return manager.UpdateContainerImages(ctx, r, cluster, pod, nil,
 			pod.Annotations[fdbv1beta2.LastSpecKey], marker)
 	}
+
 	var candidate *containerImageUpdate
+	var pendingPods int
+	var actionTaken bool
+	var serviceRequeue *requeue
+
 	for _, group := range cluster.Status.ProcessGroups {
 		if cluster.ProcessGroupIsBeingRemoved(group.ProcessGroupID) ||
 			group.GetConditionTime(fdbv1beta2.ResourcesTerminating) != nil {
 			continue
 		}
-		update := byGroup[group.ProcessGroupID]
-		if update == nil {
+		pod := podsByProcessGroupID[group.ProcessGroupID]
+		if pod == nil || !pod.DeletionTimestamp.IsZero() {
 			continue
 		}
-		pod := update.pod
-		if !pod.DeletionTimestamp.IsZero() {
-			continue
+		pending, parseErr := internal.GetPendingImageUpdates(cluster, pod)
+		if parseErr != nil {
+			return &requeue{curError: parseErr}
 		}
-		// Cancellation must work even when the Pod is not running or the entire policy was removed
-		marker, err := internal.ImageUpdateAnnotation(update.pending)
+		suppressImageUpdateFailures(group, pod, pending)
+
+		// Allow cancellation to clear deselected containers even if the Pod phase is not
+		// Running or Pending (for example, Unknown or Failed) or the entire policy was removed.
+		marker, err := internal.ImageUpdateAnnotation(pending)
 		if err != nil {
 			return &requeue{curError: err}
 		}
-		if pod.Annotations[internal.InPlaceImageUpdateAnnotation] != marker {
-			if err = updateMarker(pod, marker); err != nil {
-				return &requeue{curError: err}
+		if pod.Annotations[fdbv1beta2.InPlaceImageUpdateAnnotation] != marker {
+			if !actionTaken {
+				if err = updateMarker(pod, marker); err != nil {
+					return &requeue{curError: err}
+				}
+				group.UpdateCondition(fdbv1beta2.NeedsContainerImageUpdate, marker != "")
+				actionTaken = true
 			}
-			return wait
-		}
-		if pod.Status.Phase != corev1.PodRunning && pod.Status.Phase != corev1.PodPending {
+			if marker != "" {
+				pendingPods++
+			}
 			continue
 		}
+
+		if pod.Status.Phase != corev1.PodRunning && pod.Status.Phase != corev1.PodPending {
+			if len(pending) > 0 {
+				pendingPods++
+			}
+			continue
+		}
+
 		desired, err := internal.GetPodSpec(cluster, group)
 		if err != nil {
 			return &requeue{curError: err}
@@ -154,47 +147,118 @@ func (updateContainerImages) reconcile(
 		if err != nil {
 			return &requeue{curError: err}
 		}
-		update.desired, update.images = desired, images
-		if len(update.pending) == 0 {
+		update := &containerImageUpdate{
+			pod:     pod,
+			group:   group,
+			desired: desired,
+			images:  images,
+			pending: pending,
+		}
+		if len(pending) == 0 {
 			if candidate == nil && len(images) > 0 &&
 				canStartImageUpdate(group, pod, slices.Collect(maps.Keys(images))) {
 				candidate = update
 			}
 			continue
 		}
-		// Allow corrections and rollbacks while a previous image cannot start
+
+		// Allow corrections and rollbacks while a previous image cannot start.
 		if len(images) > 0 {
-			if err = update.apply(ctx, r, manager, cluster); err != nil {
-				return &requeue{curError: err}
+			pendingPods++
+			if !actionTaken {
+				if req := ensureHeadlessServicePublishesNotReady(ctx, r, cluster, logger); req != nil {
+					serviceRequeue = req
+					actionTaken = true
+					continue
+				}
+				if err = update.apply(ctx, r, manager, cluster); err != nil {
+					return &requeue{curError: err}
+				}
+				actionTaken = true
 			}
-			return wait
+			continue
 		}
-		if !internal.InPlaceImagesReady(pod, update.pending) {
+
+		if !internal.InPlaceImagesReady(pod, pending) {
+			pendingPods++
 			continue
 		}
 		if err = updateMarker(pod, ""); err != nil {
 			return &requeue{curError: err}
 		}
-		update.pending = nil
-		pendingPods--
+		group.UpdateCondition(fdbv1beta2.NeedsContainerImageUpdate, false)
 	}
-	if pendingPods > 0 {
-		return wait
+
+	if !actionTaken && pendingPods == 0 && candidate != nil && !cluster.IsBeingUpgraded() {
+		if req := ensureHeadlessServicePublishesNotReady(ctx, r, cluster, logger); req != nil {
+			serviceRequeue = req
+			actionTaken = true
+		} else {
+			logger.Info(
+				"Updating auxiliary container images in place",
+				"pod",
+				candidate.pod.Name,
+				"images",
+				candidate.images,
+			)
+			if err = candidate.apply(ctx, r, manager, cluster); err != nil {
+				return &requeue{curError: err}
+			}
+			actionTaken = true
+		}
 	}
-	if candidate == nil || cluster.IsBeingUpgraded() {
+
+	// Status condition updates are kept in memory for subsequent subreconcilers in this pass
+	// (such as replaceFailedProcessGroups) and persisted once by the final updateStatus subreconciler
+	// to avoid back-to-back cluster status writes and optimistic-lock conflicts.
+	if serviceRequeue != nil {
+		return serviceRequeue
+	}
+	if actionTaken || pendingPods > 0 {
+		return defaultRequeue
+	}
+	return nil
+}
+
+func ensureHeadlessServicePublishesNotReady(
+	ctx context.Context,
+	r *FoundationDBClusterReconciler,
+	cluster *fdbv1beta2.FoundationDBCluster,
+	logger logr.Logger,
+) *requeue {
+	if internal.GetHeadlessService(cluster) == nil {
 		return nil
 	}
-	logger.Info(
-		"Updating auxiliary container images in place",
-		"pod",
-		candidate.pod.Name,
-		"images",
-		candidate.images,
-	)
-	if err = candidate.apply(ctx, r, manager, cluster); err != nil {
+	service := &corev1.Service{}
+	err := r.Get(ctx, client.ObjectKeyFromObject(cluster), service)
+	if k8serrors.IsNotFound(err) {
+		logger.Info(
+			"Waiting for headless Service to be created before updating auxiliary container images",
+			"service",
+			cluster.Name,
+		)
+		return &requeue{
+			message:        "Waiting for headless Service to publish not-ready addresses",
+			delayedRequeue: true,
+			delay:          5 * time.Second,
+		}
+	}
+	if err != nil {
 		return &requeue{curError: err}
 	}
-	return wait
+	if !service.Spec.PublishNotReadyAddresses {
+		logger.Info(
+			"Waiting for headless Service to publish not-ready addresses before updating auxiliary container images",
+			"service",
+			cluster.Name,
+		)
+		return &requeue{
+			message:        "Waiting for headless Service to publish not-ready addresses",
+			delayedRequeue: true,
+			delay:          5 * time.Second,
+		}
+	}
+	return nil
 }
 
 func canStartImageUpdate(
@@ -263,6 +327,7 @@ func (update *containerImageUpdate) apply(
 	); err != nil {
 		return err
 	}
+	update.group.UpdateCondition(fdbv1beta2.NeedsContainerImageUpdate, marker != "")
 	suppressImageUpdateFailures(update.group, update.pod, update.pending)
 	return nil
 }
