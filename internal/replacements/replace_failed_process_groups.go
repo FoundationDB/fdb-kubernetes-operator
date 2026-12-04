@@ -135,11 +135,13 @@ func nodeTaintReplacementsAllowed(
 // ReplaceFailedProcessGroups flags failed processes groups for removal. The first return value will indicate if any
 // new Process Group was removed and the second return value will indicate if there are more Process Groups that
 // needs a replacement, but the operator is not allowed to replace those as the limit is reached.
+// canReplace, when non-nil, must reserve capacity for each admitted replacement.
 func ReplaceFailedProcessGroups(
 	logger logr.Logger,
 	cluster *fdbv1beta2.FoundationDBCluster,
 	status *fdbv1beta2.FoundationDBStatus,
 	hasDesiredFaultTolerance bool,
+	canReplace func(fdbv1beta2.ProcessClass) bool,
 ) (bool, bool) {
 	// Automatic replacements are disabled or set to 0, so we don't have to check anything further
 	if !cluster.GetEnableAutomaticReplacements() ||
@@ -245,7 +247,7 @@ func ReplaceFailedProcessGroups(
 			maxReplacements,
 			faultDomainsWithReplacements,
 			processGroup.FaultDomain,
-		) {
+		) || (canReplace != nil && !canReplace(processGroup.ProcessClass)) {
 			// If there are more processes that should be replaced but we hit the replace limit, we want to make sure
 			// the controller queues another reconciliation to eventually replace this failed process group.
 			hasMoreFailedProcesses = true

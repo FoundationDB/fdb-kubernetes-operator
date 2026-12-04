@@ -42,6 +42,7 @@ import (
 )
 
 // ReplaceMisconfiguredProcessGroups checks if the cluster has any misconfigured process groups that must be replaced.
+// canReplace, when non-nil, must reserve capacity for each admitted replacement.
 func ReplaceMisconfiguredProcessGroups(
 	ctx context.Context,
 	podManager podmanager.PodLifecycleManager,
@@ -49,6 +50,7 @@ func ReplaceMisconfiguredProcessGroups(
 	log logr.Logger,
 	cluster *fdbv1beta2.FoundationDBCluster,
 	replaceOnSecurityContextChange bool,
+	canReplace func(fdbv1beta2.ProcessClass) bool,
 ) (bool, error) {
 	hasReplacements := false
 
@@ -77,7 +79,7 @@ func ReplaceMisconfiguredProcessGroups(
 			continue
 		}
 
-		if needsReplacement {
+		if needsReplacement && (canReplace == nil || canReplace(processGroup.ProcessClass)) {
 			processGroup.MarkForRemoval()
 			hasReplacements = true
 			maxReplacements--

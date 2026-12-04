@@ -1066,6 +1066,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 					log,
 					cluster,
 					true,
+					nil,
 				)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(hasReplacement).To(BeFalse())
@@ -1096,6 +1097,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 					log,
 					cluster,
 					true,
+					nil,
 				)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(hasReplacement).To(BeTrue())
@@ -1122,6 +1124,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 					log,
 					cluster,
 					true,
+					nil,
 				)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(hasReplacement).To(BeTrue())
@@ -1180,6 +1183,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 						log,
 						cluster,
 						true,
+						nil,
 					)
 					Expect(err).NotTo(HaveOccurred())
 					Expect(hasReplacement).To(BeFalse())

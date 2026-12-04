@@ -58,6 +58,15 @@ type FoundationDBClusterAutomationOptionsApplyConfiguration struct {
 	// set to 5 and we have 4 ongoing replacements (process groups marked with remove but not excluded) the
 	// operator is allowed to replace on further process group.
 	MaxConcurrentReplacements *int `json:"maxConcurrentReplacements,omitempty"`
+	// MaxSurplusProcessGroups limits new allocations per configured process class to its desired count plus
+	// the specified surplus. Omitted classes are unlimited; zero allows no surplus. Keys are processCounts classes.
+	// Every group in status counts, including pending, removal-marked, and excluded groups, until the normal removal
+	// lifecycle retires its status entry. Resource deletion alone does not release capacity.
+	// Replacement admission reserves successor capacity; existing concurrency and deletion safeguards still apply.
+	// Resources missing from status are outside this count unless existing discovery restores their entries.
+	// Exhausting the cap can delay recovery, including while retirement waits after resources are deleted.
+	// This limits recorded group allocations, not storage bytes, and does not remove an existing backlog.
+	MaxSurplusProcessGroups map[apiv1beta2.ProcessClass]apiv1beta2.ProcessGroupSurplusLimit `json:"maxSurplusProcessGroups,omitempty"`
 	// DeletionMode defines the deletion mode for this cluster. This can be
 	// PodUpdateModeNone, PodUpdateModeAll, PodUpdateModeZone or PodUpdateModeProcessGroup. The
 	// DeletionMode defines how Pods are deleted in order to update them.
@@ -192,6 +201,20 @@ func (b *FoundationDBClusterAutomationOptionsApplyConfiguration) WithFailedPodDu
 // If called multiple times, the MaxConcurrentReplacements field is set to the value of the last call.
 func (b *FoundationDBClusterAutomationOptionsApplyConfiguration) WithMaxConcurrentReplacements(value int) *FoundationDBClusterAutomationOptionsApplyConfiguration {
 	b.MaxConcurrentReplacements = &value
+	return b
+}
+
+// WithMaxSurplusProcessGroups puts the entries into the MaxSurplusProcessGroups field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, the entries provided by each call will be put on the MaxSurplusProcessGroups field,
+// overwriting an existing map entries in MaxSurplusProcessGroups field with the same key.
+func (b *FoundationDBClusterAutomationOptionsApplyConfiguration) WithMaxSurplusProcessGroups(entries map[apiv1beta2.ProcessClass]apiv1beta2.ProcessGroupSurplusLimit) *FoundationDBClusterAutomationOptionsApplyConfiguration {
+	if b.MaxSurplusProcessGroups == nil && len(entries) > 0 {
+		b.MaxSurplusProcessGroups = make(map[apiv1beta2.ProcessClass]apiv1beta2.ProcessGroupSurplusLimit, len(entries))
+	}
+	for k, v := range entries {
+		b.MaxSurplusProcessGroups[k] = v
+	}
 	return b
 }
 

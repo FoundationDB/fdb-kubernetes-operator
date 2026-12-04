@@ -113,6 +113,11 @@ spec:
                   maxConcurrentReplacements:
                     minimum: 0
                     type: integer
+                  maxSurplusProcessGroups:
+                    additionalProperties:
+                      minimum: 0
+                      type: integer
+                    type: object
                   podUpdateStrategy:
                     default: ReplaceTransactionSystem
                     enum:

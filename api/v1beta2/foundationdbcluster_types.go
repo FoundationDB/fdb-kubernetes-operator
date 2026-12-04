@@ -1277,6 +1277,10 @@ type ClusterHealth struct {
 	DataMovementPriority int `json:"dataMovementPriority,omitempty"`
 }
 
+// ProcessGroupSurplusLimit is a nonnegative number of process groups above the desired count.
+// +kubebuilder:validation:Minimum=0
+type ProcessGroupSurplusLimit int
+
 // FoundationDBClusterAutomationOptions provides flags for enabling or disabling
 // operations that can be performed on a cluster.
 type FoundationDBClusterAutomationOptions struct {
@@ -1335,6 +1339,16 @@ type FoundationDBClusterAutomationOptions struct {
 	// operator is allowed to replace on further process group.
 	// +kubebuilder:validation:Minimum=0
 	MaxConcurrentReplacements *int `json:"maxConcurrentReplacements,omitempty"`
+
+	// MaxSurplusProcessGroups limits new allocations per configured process class to its desired count plus
+	// the specified surplus. Omitted classes are unlimited; zero allows no surplus. Keys are processCounts classes.
+	// Every group in status counts, including pending, removal-marked, and excluded groups, until the normal removal
+	// lifecycle retires its status entry. Resource deletion alone does not release capacity.
+	// Replacement admission reserves successor capacity; existing concurrency and deletion safeguards still apply.
+	// Resources missing from status are outside this count unless existing discovery restores their entries.
+	// Exhausting the cap can delay recovery, including while retirement waits after resources are deleted.
+	// This limits recorded group allocations, not storage bytes, and does not remove an existing backlog.
+	MaxSurplusProcessGroups map[ProcessClass]ProcessGroupSurplusLimit `json:"maxSurplusProcessGroups,omitempty"`
 
 	// DeletionMode defines the deletion mode for this cluster. This can be
 	// PodUpdateModeNone, PodUpdateModeAll, PodUpdateModeZone or PodUpdateModeProcessGroup. The
@@ -3469,6 +3483,19 @@ func (cluster *FoundationDBCluster) Validate(
 				cluster.Spec.Version,
 			),
 		)
+	}
+
+	for processClass, limit := range cluster.Spec.AutomationOptions.MaxSurplusProcessGroups {
+		if _, supported := processClassIndices[processClass]; !supported {
+			validations = append(validations, fmt.Sprintf(
+				"maxSurplusProcessGroups[%s] is not a supported process class", processClass,
+			))
+		}
+		if limit < 0 {
+			validations = append(validations, fmt.Sprintf(
+				"maxSurplusProcessGroups[%s] must be nonnegative", processClass,
+			))
+		}
 	}
 
 	// Check if all coordinator processes are stateful

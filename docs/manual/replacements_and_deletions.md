@@ -28,6 +28,37 @@ The following changes can only be rolled out through replacement:
 The number of inflight replacements can be configured by setting `maxConcurrentReplacements`, per default the operator will replace all misconfigured process groups.
 Depending on the cluster size this can require a quota that is has double the capacity of the actual required resources.
 
+## Limiting Retained Process Groups
+
+Excluded process groups stop consuming replacement concurrency slots before their Pods and PVCs are deleted.
+If cleanup stalls, repeated replacements can therefore accumulate resources.
+Set `automationOptions.maxSurplusProcessGroups` to limit new allocations per process class to the desired count plus an allowance:
+
+```yaml
+spec:
+  automationOptions:
+    maxSurplusProcessGroups:
+      storage: 2
+```
+
+With a desired count of 10 storage groups, this configuration stops new storage allocations at 12 recorded groups.
+Every group in `status.processGroups` counts, including pending allocations and groups marked for removal or fully excluded.
+Capacity is released only when the group is retired from status; deleting its resources alone does not release capacity.
+Omitted classes retain the existing behavior.
+An allowance of zero permits no surplus, so planned and automatic replacements at the desired count are blocked.
+
+The limit applies to planned and automatic replacements, which reserve capacity for their successors, and to new process-group allocations.
+Existing replacement concurrency limits and deletion safeguards continue to apply.
+This setting bounds recorded group allocations within one cluster; it does not coordinate shared quotas, limit storage bytes, or remove an existing backlog.
+Resources missing from status are outside the count unless the operator rediscovers their groups.
+
+This is an optional tradeoff: a full cap can delay recovery while groups wait for cleanup or status retirement.
+The operator continues retrying and running later cleanup steps, but does not bypass their safety checks.
+If the operator logs `Process group allocation is limited by groups awaiting retirement`, inspect the groups marked for removal in `status.processGroups`, their Pods and PVCs, and the operator logs for blocked exclusion or deletion.
+Resolve the cleanup blocker to release capacity, or increase the allowance or remove the class entry if available resources permit further replacements.
+
+See the [automation options reference](../cluster_spec.md#foundationdbclusterautomationoptions) for the configuration fields.
+
 ## Using The Maintenance Mode
 
 The FoundationDB Kubernetes operator supports to make use of the [maintenance mode](https://github.com/apple/foundationdb/wiki/Maintenance-mode) in FoundationDB.
