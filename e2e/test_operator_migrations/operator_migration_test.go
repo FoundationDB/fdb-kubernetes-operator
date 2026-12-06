@@ -107,27 +107,6 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 
 	It("restarts auxiliary images without replacing Pods or restarting FDB", func(ctx SpecContext) {
 		const containerName = "image-update-test"
-		originalSpec := fdbCluster.GetCluster(ctx).Spec.DeepCopy()
-		DeferCleanup(func(ctx SpecContext) {
-			fdbCluster.UpdateClusterSpecWithSpec(ctx, originalSpec)
-			Expect(fdbCluster.WaitForReconciliation(ctx)).To(Succeed())
-		})
-		spec := originalSpec.DeepCopy()
-		settings := fdbCluster.GetProcessSettings(fdbv1beta2.ProcessClassLog).DeepCopy()
-		containerIndex := len(settings.PodTemplate.Spec.Containers)
-		settings.PodTemplate.Spec.Containers = append(
-			settings.PodTemplate.Spec.Containers,
-			corev1.Container{
-				Name:    containerName,
-				Image:   "busybox:1.36.1",
-				Command: []string{"sleep", "86400"},
-			},
-		)
-		spec.Processes[fdbv1beta2.ProcessClassLog] = *settings
-		spec.AutomationOptions.InPlaceImageUpdateContainers = []string{containerName}
-		fdbCluster.UpdateClusterSpecWithSpec(ctx, spec)
-		Expect(fdbCluster.WaitForReconciliation(ctx)).To(Succeed())
-
 		containerStatus := func(pod corev1.Pod, name string) corev1.ContainerStatus {
 			for _, status := range pod.Status.ContainerStatuses {
 				if status.Name == name {
@@ -136,8 +115,53 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 			}
 			return corev1.ContainerStatus{}
 		}
-		initialPods := fdbCluster.GetLogPods(ctx).Items
-		Expect(len(initialPods)).To(BeNumerically(">", 1))
+		// WaitForReconciliation can return while replaced Pods are still terminating;
+		// wait until all terminating log Pods are gone so initialPods and subsequent quota tests only see active Pods.
+		waitForLiveLogPods := func(expectContainer bool) []corev1.Pod {
+			var livePods []corev1.Pod
+			Eventually(func(g Gomega) {
+				pods := fdbCluster.GetLogPods(ctx).Items
+				g.Expect(len(pods)).To(BeNumerically(">", 1))
+				for _, pod := range pods {
+					g.Expect(pod.DeletionTimestamp.IsZero()).To(BeTrue())
+					if expectContainer {
+						status := containerStatus(pod, containerName)
+						g.Expect(status.Ready).To(BeTrue())
+						g.Expect(status.ContainerID).NotTo(BeEmpty())
+					}
+				}
+				livePods = pods
+			}).WithTimeout(5 * time.Minute).WithPolling(time.Second).Should(Succeed())
+			return livePods
+		}
+
+		originalSpec := fdbCluster.GetCluster(ctx).Spec.DeepCopy()
+		DeferCleanup(func(ctx SpecContext) {
+			fdbCluster.UpdateClusterSpecWithSpec(ctx, originalSpec)
+			Expect(fdbCluster.WaitForReconciliation(ctx)).To(Succeed())
+			waitForLiveLogPods(false)
+		})
+		spec := originalSpec.DeepCopy()
+		settings := fdbCluster.GetProcessSettings(fdbv1beta2.ProcessClassLog).DeepCopy()
+		containerIndex := len(settings.PodTemplate.Spec.Containers)
+		settings.PodTemplate.Spec.Containers = append(
+			settings.PodTemplate.Spec.Containers,
+			corev1.Container{
+				Name:  containerName,
+				Image: "busybox:1.36.1",
+				Command: []string{
+					"/bin/sh",
+					"-c",
+					"trap 'exit 0' TERM; while true; do sleep 1; done",
+				},
+			},
+		)
+		spec.Processes[fdbv1beta2.ProcessClassLog] = *settings
+		spec.AutomationOptions.InPlaceImageUpdateContainers = []string{containerName}
+		fdbCluster.UpdateClusterSpecWithSpec(ctx, spec)
+		Expect(fdbCluster.WaitForReconciliation(ctx)).To(Succeed())
+
+		initialPods := waitForLiveLogPods(true)
 
 		// Kubelet restarts containers even when only the image reference spelling changes
 		for _, image := range []string{"busybox:1.37.0", "docker.io/library/busybox:1.37.0"} {
@@ -158,7 +182,7 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 				}
 			}).WithTimeout(10 * time.Minute).WithPolling(time.Second).Should(Succeed())
 			Expect(fdbCluster.WaitForReconciliation(ctx)).To(Succeed())
-			initialPods = fdbCluster.GetLogPods(ctx).Items
+			initialPods = waitForLiveLogPods(true)
 		}
 	})
 

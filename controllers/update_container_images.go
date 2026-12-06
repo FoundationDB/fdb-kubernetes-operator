@@ -166,7 +166,12 @@ func (updateContainerImages) reconcile(
 		if len(images) > 0 {
 			pendingPods++
 			if !actionTaken {
-				if req := ensureHeadlessServicePublishesNotReady(ctx, r, cluster, logger); req != nil {
+				if req := ensureHeadlessServicePublishesNotReady(
+					ctx,
+					r,
+					cluster,
+					logger,
+				); req != nil {
 					serviceRequeue = req
 					actionTaken = true
 					continue
