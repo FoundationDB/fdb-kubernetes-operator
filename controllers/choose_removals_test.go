@@ -22,6 +22,7 @@ package controllers
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/fdbadminclient/mock"
 
@@ -170,6 +171,71 @@ var _ = Describe("choose_removals", func() {
 			Expect(removals).To(HaveLen(2))
 			Expect(string(removals[0])).To(ContainSubstring("cluster_controller"))
 			Expect(string(removals[1])).To(ContainSubstring("storage"))
+		})
+	})
+
+	Context("with a three_data_hall cluster shrinking from 36 to 24 storage processes", func() {
+		var dataHallByID map[fdbv1beta2.ProcessGroupID]string
+
+		BeforeEach(func() {
+			cluster.Spec.ProcessCounts.Storage = 36
+			Expect(k8sClient.Update(context.TODO(), cluster)).NotTo(HaveOccurred())
+
+			result, err := reconcileCluster(cluster)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.RequeueAfter).To(BeZero())
+
+			_, err = reloadCluster(cluster)
+			Expect(err).NotTo(HaveOccurred())
+
+			dataHallByID = make(map[fdbv1beta2.ProcessGroupID]string, 36)
+			dataHalls := []string{"dh1", "dh2", "dh3"}
+			zonesPerDH := map[string]int{"dh1": 5, "dh2": 7, "dh3": 12}
+
+			storageGroups := cluster.Status.ProcessGroupsByProcessClass(
+				fdbv1beta2.ProcessClassStorage,
+			)
+			Expect(storageGroups).To(HaveLen(36))
+
+			for idx, pg := range storageGroups {
+				dh := dataHalls[idx/12]
+				zone := fmt.Sprintf("%s-node-%d", dh, (idx%12)%zonesPerDH[dh])
+				dataHallByID[pg.ProcessGroupID] = dh
+				adminClient.MockLocalityInfo(
+					pg.ProcessGroupID,
+					map[string]string{
+						fdbv1beta2.FDBLocalityDataHallKey: dh,
+						fdbv1beta2.FDBLocalityZoneIDKey:   zone,
+						fdbv1beta2.FDBLocalityDCIDKey:     "dc1",
+					},
+				)
+			}
+
+			cluster.Spec.DatabaseConfiguration.RedundancyMode = fdbv1beta2.RedundancyModeThreeDataHall
+			cluster.Spec.ProcessCounts.Storage = 24
+		})
+
+		It("should not requeue", func() {
+			Expect(requeue).To(BeNil())
+		})
+
+		It("should keep an even distribution of storage processes across data halls", func() {
+			Expect(removals).To(HaveLen(12))
+
+			remainingByDH := map[string]int{}
+			for _, pg := range cluster.Status.ProcessGroupsByProcessClass(
+				fdbv1beta2.ProcessClassStorage,
+			) {
+				if !pg.IsMarkedForRemoval() {
+					remainingByDH[dataHallByID[pg.ProcessGroupID]]++
+				}
+			}
+
+			Expect(remainingByDH).To(Equal(map[string]int{
+				"dh1": 8,
+				"dh2": 8,
+				"dh3": 8,
+			}))
 		})
 	})
 })
