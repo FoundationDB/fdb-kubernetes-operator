@@ -21,6 +21,8 @@
 package v1beta2
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 )
 
@@ -432,6 +434,52 @@ type FoundationDBStatusBackupInfo struct {
 
 	// Tags provides information about specific backups.
 	Tags map[string]FoundationDBStatusBackupTag `json:"tags,omitempty"`
+}
+
+// UnmarshalJSON decodes the backup layer status and keeps only the tag entries
+// that are objects. FoundationDB merges the layer status documents of all
+// backup agents with the "$latest" operator, and the merge can leave the
+// operator's "timestamp" argument as a number next to the tags, for example
+// {"tags": {"timestamp": 1796670542.77}}. Decoding that into the typed map
+// would fail the whole status.
+// See https://github.com/apple/foundationdb/blob/8.0.0/fdbclient/StatusClient.cpp.
+func (backupInfo *FoundationDBStatusBackupInfo) UnmarshalJSON(data []byte) error {
+	// raw has the same fields without this method, so decoding into it does
+	// not recurse.
+	type raw struct {
+		Paused bool                       `json:"paused,omitempty"`
+		Tags   map[string]json.RawMessage `json:"tags,omitempty"`
+	}
+
+	var decoded raw
+	err := json.Unmarshal(data, &decoded)
+	if err != nil {
+		return err
+	}
+
+	backupInfo.Paused = decoded.Paused
+	backupInfo.Tags = nil
+	for name, value := range decoded.Tags {
+		// a malformed tag object still fails the decode.
+		trimmed := bytes.TrimSpace(value)
+		if len(trimmed) == 0 || trimmed[0] != '{' {
+			continue
+		}
+
+		var tag FoundationDBStatusBackupTag
+		err = json.Unmarshal(trimmed, &tag)
+		if err != nil {
+			return fmt.Errorf("could not decode backup tag %q: %w", name, err)
+		}
+
+		if backupInfo.Tags == nil {
+			backupInfo.Tags = make(map[string]FoundationDBStatusBackupTag, len(decoded.Tags))
+		}
+
+		backupInfo.Tags[name] = tag
+	}
+
+	return nil
 }
 
 // FoundationDBStatusBackupTag provides information about a backup under a tag

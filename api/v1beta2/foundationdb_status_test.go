@@ -643,4 +643,52 @@ var _ = Describe("FoundationDBStatus", func() {
 			})
 		},
 	)
+
+	DescribeTable(
+		"parsing the backup layer status",
+		func(input string, expected FoundationDBStatusBackupInfo, expectedErr string) {
+			var backupInfo FoundationDBStatusBackupInfo
+			err := json.Unmarshal([]byte(input), &backupInfo)
+			if expectedErr != "" {
+				Expect(err).To(MatchError(ContainSubstring(expectedErr)))
+				return
+			}
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(backupInfo).To(Equal(expected))
+		},
+		Entry(
+			"tags with only the merge timestamp",
+			`{"paused": false, "tags": {"timestamp": 1796670542.7794821}}`,
+			FoundationDBStatusBackupInfo{},
+			"",
+		),
+		Entry(
+			"a running backup next to the merge timestamp",
+			`{"paused": true, "tags": {"timestamp": 1796670542.77, "default": {"current_container": "blobstore://backup@host:443/test-backup", "running_backup": true, "last_restorable_version": 12345678}}}`,
+			FoundationDBStatusBackupInfo{
+				Paused: true,
+				Tags: map[string]FoundationDBStatusBackupTag{
+					"default": {
+						CurrentContainer:      "blobstore://backup@host:443/test-backup",
+						RunningBackup:         new(true),
+						LastRestorableVersion: ptr.To[int64](12345678),
+					},
+				},
+			},
+			"",
+		),
+		Entry(
+			"no tags",
+			`{"paused": false}`,
+			FoundationDBStatusBackupInfo{},
+			"",
+		),
+		Entry(
+			"a malformed tag object",
+			`{"tags": {"default": {"running_backup": "yes"}}}`,
+			FoundationDBStatusBackupInfo{},
+			`could not decode backup tag "default"`,
+		),
+	)
 })
