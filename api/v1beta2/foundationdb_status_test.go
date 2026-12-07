@@ -660,7 +660,7 @@ var _ = Describe("FoundationDBStatus", func() {
 		Entry(
 			"tags with only the merge timestamp",
 			`{"paused": false, "tags": {"timestamp": 1796670542.7794821}}`,
-			FoundationDBStatusBackupInfo{},
+			FoundationDBStatusBackupInfo{Tags: map[string]FoundationDBStatusBackupTag{}},
 			"",
 		),
 		Entry(
@@ -680,8 +680,28 @@ var _ = Describe("FoundationDBStatus", func() {
 		),
 		Entry(
 			"no tags",
-			`{"paused": false}`,
+			`{"paused": true}`,
+			FoundationDBStatusBackupInfo{Paused: true},
+			"",
+		),
+		Entry(
+			"null tags",
+			`{"tags": null}`,
 			FoundationDBStatusBackupInfo{},
+			"",
+		),
+		Entry(
+			"empty tags",
+			`{"tags": {}}`,
+			FoundationDBStatusBackupInfo{Tags: map[string]FoundationDBStatusBackupTag{}},
+			"",
+		),
+		Entry(
+			"a null tag",
+			`{"tags": {"default": null}}`,
+			FoundationDBStatusBackupInfo{
+				Tags: map[string]FoundationDBStatusBackupTag{"default": {}},
+			},
 			"",
 		),
 		Entry(
@@ -689,6 +709,28 @@ var _ = Describe("FoundationDBStatus", func() {
 			`{"tags": {"default": {"running_backup": "yes"}}}`,
 			FoundationDBStatusBackupInfo{},
 			`could not decode backup tag "default"`,
+		),
+	)
+
+	DescribeTable(
+		"parsing the backup layer status like the default decoder",
+		func(input string) {
+			// defaultDecoded has the same fields without the custom decoder.
+			type defaultDecoded FoundationDBStatusBackupInfo
+			var expected defaultDecoded
+			Expect(json.Unmarshal([]byte(input), &expected)).To(Succeed())
+
+			var backupInfo FoundationDBStatusBackupInfo
+			Expect(json.Unmarshal([]byte(input), &backupInfo)).To(Succeed())
+			Expect(backupInfo).To(Equal(FoundationDBStatusBackupInfo(expected)))
+		},
+		Entry("no tags", `{"paused": true}`),
+		Entry("null tags", `{"tags": null}`),
+		Entry("empty tags", `{"tags": {}}`),
+		Entry("a null tag", `{"tags": {"default": null}}`),
+		Entry(
+			"a running backup",
+			`{"tags": {"default": {"running_backup": true, "range_bytes_written": 2097152}}}`,
 		),
 	)
 })

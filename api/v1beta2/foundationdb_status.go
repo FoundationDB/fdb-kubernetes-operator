@@ -21,7 +21,6 @@
 package v1beta2
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 )
@@ -436,44 +435,59 @@ type FoundationDBStatusBackupInfo struct {
 	Tags map[string]FoundationDBStatusBackupTag `json:"tags,omitempty"`
 }
 
-// UnmarshalJSON decodes the backup layer status and keeps only the tag entries
-// that are objects. FoundationDB merges the layer status documents of all
-// backup agents with the "$latest" operator, and the merge can leave the
-// operator's "timestamp" argument as a number next to the tags, for example
-// {"tags": {"timestamp": 1796670542.77}}. Decoding that into the typed map
-// would fail the whole status.
+// UnmarshalJSON decodes the backup layer status like the default decoder, but
+// skips tag entries that are neither objects nor null. FoundationDB merges the
+// layer status documents of all backup agents with the "$latest" operator, and
+// the merge can leave the operator's "timestamp" argument as a number next to
+// the tags, for example {"tags": {"timestamp": 1796670542.77}}. The default
+// decoder would fail the whole status on that number.
 // See https://github.com/apple/foundationdb/blob/8.0.0/fdbclient/StatusClient.cpp.
 func (backupInfo *FoundationDBStatusBackupInfo) UnmarshalJSON(data []byte) error {
-	// raw has the same fields without this method, so decoding into it does
-	// not recurse.
-	type raw struct {
-		Paused bool                       `json:"paused,omitempty"`
-		Tags   map[string]json.RawMessage `json:"tags,omitempty"`
-	}
+	// alias has the same fields but not this method, so decoding into it does
+	// not recurse. Tags shadows the alias field, so only "tags" is decoded here.
+	type alias FoundationDBStatusBackupInfo
+	decoded := struct {
+		*alias
+		Tags json.RawMessage `json:"tags,omitempty"`
+	}{alias: (*alias)(backupInfo)}
 
-	var decoded raw
 	err := json.Unmarshal(data, &decoded)
 	if err != nil {
 		return err
 	}
 
-	backupInfo.Paused = decoded.Paused
-	backupInfo.Tags = nil
-	for name, value := range decoded.Tags {
-		// a malformed tag object still fails the decode.
-		trimmed := bytes.TrimSpace(value)
-		if len(trimmed) == 0 || trimmed[0] != '{' {
+	// an absent "tags" key keeps the current value, as with the default decoder.
+	if decoded.Tags == nil {
+		return nil
+	}
+
+	var tags map[string]json.RawMessage
+	err = json.Unmarshal(decoded.Tags, &tags)
+	if err != nil {
+		return err
+	}
+
+	// "tags": null sets the map to nil, as with the default decoder.
+	if tags == nil {
+		backupInfo.Tags = nil
+		return nil
+	}
+
+	if backupInfo.Tags == nil {
+		backupInfo.Tags = make(map[string]FoundationDBStatusBackupTag, len(tags))
+	}
+
+	for name, value := range tags {
+		// raw values carry no leading whitespace, so the first byte is the
+		// json type. null decodes to an empty tag, as with the default decoder.
+		if value[0] != '{' && string(value) != "null" {
 			continue
 		}
 
 		var tag FoundationDBStatusBackupTag
-		err = json.Unmarshal(trimmed, &tag)
+		err = json.Unmarshal(value, &tag)
 		if err != nil {
 			return fmt.Errorf("could not decode backup tag %q: %w", name, err)
-		}
-
-		if backupInfo.Tags == nil {
-			backupInfo.Tags = make(map[string]FoundationDBStatusBackupTag, len(decoded.Tags))
 		}
 
 		backupInfo.Tags[name] = tag
