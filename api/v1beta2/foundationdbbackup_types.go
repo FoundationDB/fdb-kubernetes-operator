@@ -663,53 +663,37 @@ func (configuration *BlobStoreConfiguration) getURL(backup string, bucket string
 	// FoundationDB doesn't URL-decode the query values (e.g. for custom headers like
 	// header=x-amz-storage-class:STANDARD_IA) and reports the URL verbatim in its status, so the query must not be
 	// percent-encoded.
-	query := map[string][]string{"bucket": {bucket}}
-
-	defaultPort := 443
-	for _, param := range configuration.URLParameters {
-		paramParts := strings.SplitN(string(param), "=", 2)
-		if len(paramParts) < 2 {
-			continue
-		}
-
-		if paramParts[0] == "bucket" {
-			return "", fmt.Errorf(
-				"the bucket must be set with the bucket field, it cannot be set in the URL parameters",
-			)
-		}
-
-		if strings.ContainsAny(paramParts[1], "&# \t\r\n") {
-			return "", fmt.Errorf(
-				"value of URL parameter %q contains an unsupported character (one of '&', '#' or whitespace)",
-				paramParts[0],
-			)
-		}
-
-		if paramParts[0] == repeatableURLParameter {
-			// FDB parses every header parameter and merges them, so all of them must be kept in the order they were set.
-			query[paramParts[0]] = append(query[paramParts[0]], paramParts[1])
-		} else {
-			query[paramParts[0]] = []string{paramParts[1]}
-		}
-
-		// check if default port should be 80 instead of 443; see https://apple.github.io/foundationdb/backups.html#backup-urls
-		if paramParts[0] == "sc" || paramParts[0] == "secure_connection" {
-			if paramParts[1] == "0" {
-				defaultPort = 80
-			}
-		}
+	parsed := configuration.parseURLParameters()
+	if _, hasBucket := parsed.values["bucket"]; hasBucket {
+		return "", fmt.Errorf(
+			"the bucket must be set with the bucket field, it cannot be set in the URL parameters",
+		)
 	}
+	parsed.values["bucket"] = []string{bucket}
 
-	keys := make([]string, 0, len(query))
-	for key := range query {
+	keys := make([]string, 0, len(parsed.values))
+	for key := range parsed.values {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
 
+	defaultPort := 443
 	queryParts := make([]string, 0, len(keys))
 	for _, key := range keys {
-		for _, value := range query[key] {
+		for _, value := range parsed.values[key] {
+			if strings.ContainsAny(value, "&# \t\r\n") {
+				return "", fmt.Errorf(
+					"value of URL parameter %q contains an unsupported character (one of '&', '#' or whitespace)",
+					key,
+				)
+			}
+
 			queryParts = append(queryParts, key+"="+value)
+		}
+
+		// check if default port should be 80 instead of 443; see https://apple.github.io/foundationdb/backups.html#backup-urls
+		if (key == "sc" || key == "secure_connection") && parsed.values[key][0] == "0" {
+			defaultPort = 80
 		}
 	}
 
@@ -726,33 +710,54 @@ func (configuration *BlobStoreConfiguration) getURL(backup string, bucket string
 // parsed separately and values of the same header name are joined with a comma.
 const repeatableURLParameter = "header"
 
-// DuplicateURLParameters returns the sorted keys that are set more than once in the URL parameters. Only the last value
-// of a duplicated key is used when the backup URL is generated. The header parameter can be repeated and is therefore
-// never reported.
-func (configuration *BlobStoreConfiguration) DuplicateURLParameters() []string {
-	seen := make(map[string]int, len(configuration.URLParameters))
+// parsedURLParameters is the result of parsing the URL parameters of a blob store configuration.
+type parsedURLParameters struct {
+	// values contains the values per key. The header key keeps all values in the order they were set, for all other
+	// keys only the last value is kept.
+	values map[string][]string
+	// duplicated contains the sorted keys that are set more than once, the header key is never reported.
+	duplicated []string
+	// malformed contains the parameters that are not in the key=value format.
+	malformed []string
+}
+
+// parseURLParameters parses the URL parameters in a single pass.
+func (configuration *BlobStoreConfiguration) parseURLParameters() parsedURLParameters {
+	parsed := parsedURLParameters{
+		values: make(map[string][]string, len(configuration.URLParameters)),
+	}
 	for _, param := range configuration.URLParameters {
-		paramParts := strings.SplitN(string(param), "=", 2)
-		if len(paramParts) < 2 {
+		key, value, found := strings.Cut(string(param), "=")
+		if !found {
+			parsed.malformed = append(parsed.malformed, string(param))
+
 			continue
 		}
 
-		if paramParts[0] == repeatableURLParameter {
+		if key == repeatableURLParameter {
+			parsed.values[key] = append(parsed.values[key], value)
+
 			continue
 		}
 
-		seen[paramParts[0]]++
-	}
-
-	var duplicates []string
-	for key, count := range seen {
-		if count > 1 {
-			duplicates = append(duplicates, key)
+		if _, exists := parsed.values[key]; exists && !slices.Contains(parsed.duplicated, key) {
+			parsed.duplicated = append(parsed.duplicated, key)
 		}
+		parsed.values[key] = []string{value}
 	}
-	sort.Strings(duplicates)
+	sort.Strings(parsed.duplicated)
 
-	return duplicates
+	return parsed
+}
+
+// InvalidURLParameters returns the keys that are set more than once in the URL parameters (sorted) and the parameters
+// that are not in the key=value format. Only the last value of a duplicated key is used and malformed parameters are
+// ignored when the backup URL is generated. The header parameter can be repeated and is therefore never reported as
+// duplicated.
+func (configuration *BlobStoreConfiguration) InvalidURLParameters() (duplicated []string, malformed []string) {
+	parsed := configuration.parseURLParameters()
+
+	return parsed.duplicated, parsed.malformed
 }
 
 // BucketName gets the bucket this backup will use.

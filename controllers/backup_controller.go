@@ -126,12 +126,21 @@ func (r *FoundationDBBackupReconciler) Reconcile(
 	}
 
 	if backup.Spec.BlobStoreConfiguration != nil {
-		duplicates := backup.Spec.BlobStoreConfiguration.DuplicateURLParameters()
+		duplicates, malformed := backup.Spec.BlobStoreConfiguration.InvalidURLParameters()
 		if len(duplicates) > 0 {
 			backupLog.Info(
 				"Duplicate URL parameters found in blob store configuration, only the last value of each is used, earlier values are ignored",
 				"duplicatedParameters",
 				duplicates,
+			)
+		}
+
+		if len(malformed) > 0 {
+			backupLog.Info(
+				"Malformed URL parameters found in blob store configuration, expected format is key=value, "+
+					"these parameters are ignored",
+				"malformedParameters",
+				malformed,
 			)
 		}
 	}

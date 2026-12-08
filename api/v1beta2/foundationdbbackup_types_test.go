@@ -663,14 +663,14 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 				},
 			}
 			// header can be repeated, FDB merges all values.
-			Expect(config.DuplicateURLParameters()).To(Equal([]string{"region"}))
+			Expect(duplicatedParams(config)).To(Equal([]string{"region"}))
 		})
 
 		It("should return nothing without duplicates", func() {
 			config := &BlobStoreConfiguration{
 				URLParameters: []URLParameter{"secure_connection=1", "header=a:b"},
 			}
-			Expect(config.DuplicateURLParameters()).To(BeEmpty())
+			Expect(duplicatedParams(config)).To(BeEmpty())
 		})
 	})
 
@@ -722,3 +722,9 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 		})
 	})
 })
+
+func duplicatedParams(config *BlobStoreConfiguration) []string {
+	duplicated, _ := config.InvalidURLParameters()
+
+	return duplicated
+}
