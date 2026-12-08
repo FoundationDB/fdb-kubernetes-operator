@@ -21,6 +21,7 @@
 package v1beta2
 
 import (
+	"encoding/json"
 	"fmt"
 )
 
@@ -432,6 +433,67 @@ type FoundationDBStatusBackupInfo struct {
 
 	// Tags provides information about specific backups.
 	Tags map[string]FoundationDBStatusBackupTag `json:"tags,omitempty"`
+}
+
+// UnmarshalJSON decodes the backup layer status like the default decoder, but
+// skips tag entries that are neither objects nor null. FoundationDB merges the
+// layer status documents of all backup agents with the "$latest" operator, and
+// the merge can leave the operator's "timestamp" argument as a number next to
+// the tags, for example {"tags": {"timestamp": 1796670542.77}}. The default
+// decoder would fail the whole status on that number.
+// See https://github.com/apple/foundationdb/blob/8.0.0/fdbclient/StatusClient.cpp.
+func (backupInfo *FoundationDBStatusBackupInfo) UnmarshalJSON(data []byte) error {
+	// alias has the same fields but not this method, so decoding into it does
+	// not recurse. Tags shadows the alias field, so only "tags" is decoded here.
+	type alias FoundationDBStatusBackupInfo
+	decoded := struct {
+		*alias
+		Tags json.RawMessage `json:"tags,omitempty"`
+	}{alias: (*alias)(backupInfo)}
+
+	err := json.Unmarshal(data, &decoded)
+	if err != nil {
+		return err
+	}
+
+	// an absent "tags" key keeps the current value, as with the default decoder.
+	if decoded.Tags == nil {
+		return nil
+	}
+
+	var tags map[string]json.RawMessage
+	err = json.Unmarshal(decoded.Tags, &tags)
+	if err != nil {
+		return err
+	}
+
+	// "tags": null sets the map to nil, as with the default decoder.
+	if tags == nil {
+		backupInfo.Tags = nil
+		return nil
+	}
+
+	if backupInfo.Tags == nil {
+		backupInfo.Tags = make(map[string]FoundationDBStatusBackupTag, len(tags))
+	}
+
+	for name, value := range tags {
+		// raw values carry no leading whitespace, so the first byte is the
+		// json type. null decodes to an empty tag, as with the default decoder.
+		if value[0] != '{' && string(value) != "null" {
+			continue
+		}
+
+		var tag FoundationDBStatusBackupTag
+		err = json.Unmarshal(value, &tag)
+		if err != nil {
+			return fmt.Errorf("could not decode backup tag %q: %w", name, err)
+		}
+
+		backupInfo.Tags[name] = tag
+	}
+
+	return nil
 }
 
 // FoundationDBStatusBackupTag provides information about a backup under a tag
