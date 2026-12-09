@@ -118,11 +118,21 @@ func (c chooseRemovals) reconcile(
 				fmt.Sprintf("Removing %d %s processes", excessCount, processClass),
 			)
 
+			constraint := locality.ProcessSelectionConstraint{}
+			if cluster.Spec.DatabaseConfiguration.RedundancyMode == fdbv1beta2.RedundancyModeThreeDataHall ||
+				cluster.Spec.DatabaseConfiguration.RedundancyMode == fdbv1beta2.RedundancyModeThreeDataHallFallback {
+				constraint.Fields = []string{
+					fdbv1beta2.FDBLocalityDataHallKey,
+					fdbv1beta2.FDBLocalityZoneIDKey,
+					fdbv1beta2.FDBLocalityDCIDKey,
+				}
+			}
+
 			remainingProcesses, err := locality.ChooseDistributedProcesses(
 				cluster,
 				processClassLocality,
 				desiredCount,
-				locality.ProcessSelectionConstraint{},
+				constraint,
 			)
 			if err != nil {
 				return &requeue{curError: err, delayedRequeue: true}

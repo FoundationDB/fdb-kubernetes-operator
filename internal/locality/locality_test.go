@@ -1001,6 +1001,117 @@ var _ = Describe("Localities", func() {
 				)
 			},
 		)
+
+		When("using a three_data_hall cluster", func() {
+			BeforeEach(func() {
+				cluster.Spec.DatabaseConfiguration.RedundancyMode = fdbv1beta2.RedundancyModeThreeDataHall
+			})
+
+			When("multiple processes share zones across three data halls", func() {
+				BeforeEach(func() {
+					candidates = make([]Info, 0, 36)
+					for dhIdx, dh := range []string{"dh1", "dh2", "dh3"} {
+						for i := range 12 {
+							candidates = append(candidates, Info{
+								ID: fmt.Sprintf("storage-%02d", dhIdx*12+i+1),
+								LocalityData: map[string]string{
+									fdbv1beta2.FDBLocalityZoneIDKey: fmt.Sprintf(
+										"%s-node-%d",
+										dh,
+										i%6,
+									),
+									fdbv1beta2.FDBLocalityDataHallKey: dh,
+									fdbv1beta2.FDBLocalityDCIDKey:     "dc1",
+								},
+							})
+						}
+					}
+
+					result, err = ChooseDistributedProcesses(
+						cluster,
+						candidates,
+						24,
+						ProcessSelectionConstraint{},
+					)
+					Expect(err).NotTo(HaveOccurred())
+				})
+
+				It("should distribute processes evenly across data halls and zones", func() {
+					Expect(result).To(HaveLen(24))
+
+					dhCounts := map[string]int{}
+					zoneCounts := map[string]int{}
+					for _, process := range result {
+						dhCounts[process.LocalityData[fdbv1beta2.FDBLocalityDataHallKey]]++
+						zoneCounts[process.LocalityData[fdbv1beta2.FDBLocalityZoneIDKey]]++
+					}
+
+					Expect(dhCounts).To(Equal(map[string]int{
+						"dh1": 8,
+						"dh2": 8,
+						"dh3": 8,
+					}))
+					for _, cnt := range zoneCounts {
+						Expect(cnt).To(BeNumerically("<=", 2))
+					}
+				})
+			})
+
+			When(
+				"prioritizing data halls over zones with uneven zone counts per data hall",
+				func() {
+					BeforeEach(func() {
+						candidates = make([]Info, 0, 36)
+						zonesPerDH := map[string]int{"dh1": 5, "dh2": 7, "dh3": 12}
+						for dhIdx, dh := range []string{"dh1", "dh2", "dh3"} {
+							for i := range 12 {
+								candidates = append(candidates, Info{
+									ID: fmt.Sprintf("storage-%02d", dhIdx*12+i+1),
+									LocalityData: map[string]string{
+										fdbv1beta2.FDBLocalityZoneIDKey: fmt.Sprintf(
+											"%s-node-%d",
+											dh,
+											i%zonesPerDH[dh],
+										),
+										fdbv1beta2.FDBLocalityDataHallKey: dh,
+										fdbv1beta2.FDBLocalityDCIDKey:     "dc1",
+									},
+								})
+							}
+						}
+
+						result, err = ChooseDistributedProcesses(
+							cluster,
+							candidates,
+							24,
+							ProcessSelectionConstraint{
+								Fields: []string{
+									fdbv1beta2.FDBLocalityDataHallKey,
+									fdbv1beta2.FDBLocalityZoneIDKey,
+									fdbv1beta2.FDBLocalityDCIDKey,
+								},
+							},
+						)
+						Expect(err).NotTo(HaveOccurred())
+					})
+
+					It("should distribute processes evenly across data halls", func() {
+						Expect(result).To(HaveLen(24))
+
+						dhCounts := map[string]int{}
+						for _, process := range result {
+							dhCounts[process.LocalityData[fdbv1beta2.FDBLocalityDataHallKey]]++
+						}
+
+						Expect(dhCounts).To(Equal(map[string]int{
+							"dh1": 8,
+							"dh2": 8,
+							"dh3": 8,
+						}))
+					})
+				},
+			)
+		})
 	})
 
 	DescribeTable(
