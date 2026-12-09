@@ -29,7 +29,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("configmap_helper", func() {
@@ -383,10 +382,8 @@ var _ = Describe("configmap_helper", func() {
 		Context("with a custom label", func() {
 			BeforeEach(func() {
 				cluster.Spec.ConfigMap = &corev1.ConfigMap{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							"fdb-label": "value1",
-						},
+					Labels: map[string]string{
+						"fdb-label": "value1",
 					},
 				}
 			})
@@ -402,10 +399,8 @@ var _ = Describe("configmap_helper", func() {
 		Context("with a custom annotation", func() {
 			BeforeEach(func() {
 				cluster.Spec.ConfigMap = &corev1.ConfigMap{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							"fdb-annotation": "value1",
-						},
+					Annotations: map[string]string{
+						"fdb-annotation": "value1",
 					},
 				}
 			})

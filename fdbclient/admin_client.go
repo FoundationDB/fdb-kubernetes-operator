@@ -24,7 +24,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -1018,7 +1018,7 @@ func (client *cliAdminClient) GetBackupStatus(
 	}
 
 	status := &fdbv1beta2.FoundationDBLiveBackupStatus{}
-	err = json.Unmarshal(statusBytes, &status)
+	err = jsonv2.Unmarshal(statusBytes, &status)
 	client.log.V(1).Info("backup status", "status", string(statusBytes), "error", err)
 	if err != nil {
 		return nil, err

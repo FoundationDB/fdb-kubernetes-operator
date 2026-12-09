@@ -33,7 +33,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
-	"k8s.io/cli-runtime/pkg/genericiooptions"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/kubectl/pkg/cmd/exec"
@@ -90,11 +89,9 @@ func ExecuteCommandRaw(
 		ContainerName: container,
 		Stdin:         stdin != nil,
 		TTY:           isTty,
-		IOStreams: genericiooptions.IOStreams{
-			In:     stdin,
-			Out:    stdout,
-			ErrOut: stderr,
-		},
+		In:            stdin,
+		Out:           stdout,
+		ErrOut:        stderr,
 	}
 
 	// Those lines are copied and adjusted from https://github.com/kubernetes/kubectl/blob/master/pkg/cmd/exec/exec.go#L355

@@ -35,7 +35,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrlClient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
@@ -249,10 +248,8 @@ var _ = Describe("remove_process_groups", func() {
 			When("the Pod doesn't exist", func() {
 				BeforeEach(func() {
 					Expect(k8sClient.Delete(context.Background(), &corev1.Pod{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      removedProcessGroup.GetPodName(cluster),
-							Namespace: cluster.Namespace,
-						}})).NotTo(HaveOccurred())
+						Name:      removedProcessGroup.GetPodName(cluster),
+						Namespace: cluster.Namespace})).NotTo(HaveOccurred())
 				})
 
 				It("should successfully remove that process group", func() {
