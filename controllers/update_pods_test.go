@@ -63,45 +63,37 @@ var _ = Describe("update_pods", func() {
 			updates = map[string][]*corev1.Pod{
 				"zone1": {
 					{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: "Pod1",
-							Labels: map[string]string{
-								fdbv1beta2.FDBProcessClassLabel: string(
-									fdbv1beta2.ProcessClassStorage,
-								),
-							},
+						Name: "Pod1",
+						Labels: map[string]string{
+							fdbv1beta2.FDBProcessClassLabel: string(
+								fdbv1beta2.ProcessClassStorage,
+							),
 						},
 					},
 					{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: "Pod2",
-							Labels: map[string]string{
-								fdbv1beta2.FDBProcessClassLabel: string(
-									fdbv1beta2.ProcessClassStorage,
-								),
-							},
+						Name: "Pod2",
+						Labels: map[string]string{
+							fdbv1beta2.FDBProcessClassLabel: string(
+								fdbv1beta2.ProcessClassStorage,
+							),
 						},
 					},
 				},
 				"zone2": {
 					{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: "Pod3",
-							Labels: map[string]string{
-								fdbv1beta2.FDBProcessClassLabel: string(
-									fdbv1beta2.ProcessClassStorage,
-								),
-							},
+						Name: "Pod3",
+						Labels: map[string]string{
+							fdbv1beta2.FDBProcessClassLabel: string(
+								fdbv1beta2.ProcessClassStorage,
+							),
 						},
 					},
 					{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: "Pod4",
-							Labels: map[string]string{
-								fdbv1beta2.FDBProcessClassLabel: string(
-									fdbv1beta2.ProcessClassStorage,
-								),
-							},
+						Name: "Pod4",
+						Labels: map[string]string{
+							fdbv1beta2.FDBProcessClassLabel: string(
+								fdbv1beta2.ProcessClassStorage,
+							),
 						},
 					},
 				},
@@ -258,9 +250,7 @@ var _ = Describe("update_pods", func() {
 			BeforeEach(func() {
 				cluster = &fdbv1beta2.FoundationDBCluster{}
 				pod = &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "Pod1",
-					},
+					Name: "Pod1",
 				}
 			})
 
@@ -276,10 +266,8 @@ var _ = Describe("update_pods", func() {
 			BeforeEach(func() {
 				cluster = &fdbv1beta2.FoundationDBCluster{}
 				pod = &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:              "Pod1",
-						DeletionTimestamp: &metav1.Time{Time: time.Now()},
-					},
+					Name:              "Pod1",
+					DeletionTimestamp: &metav1.Time{Time: time.Now()},
 				}
 			})
 
@@ -295,10 +283,8 @@ var _ = Describe("update_pods", func() {
 			BeforeEach(func() {
 				cluster = &fdbv1beta2.FoundationDBCluster{}
 				pod = &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:              "Pod1",
-						DeletionTimestamp: &metav1.Time{Time: time.Now().Add(-15 * time.Minute)},
-					},
+					Name:              "Pod1",
+					DeletionTimestamp: &metav1.Time{Time: time.Now().Add(-15 * time.Minute)},
 				}
 
 			})
@@ -323,10 +309,8 @@ var _ = Describe("update_pods", func() {
 					},
 				}
 				pod = &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:              "Pod1",
-						DeletionTimestamp: &metav1.Time{Time: time.Now().Add(-10 * time.Minute)},
-					},
+					Name:              "Pod1",
+					DeletionTimestamp: &metav1.Time{Time: time.Now().Add(-10 * time.Minute)},
 				}
 
 			})
@@ -473,10 +457,8 @@ var _ = Describe("update_pods", func() {
 				BeforeEach(func() {
 					picked := internal.PickProcessGroups(cluster, fdbv1beta2.ProcessClassStorage, 1)[0]
 					pod := &corev1.Pod{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      picked.GetPodName(cluster),
-							Namespace: cluster.Namespace,
-						},
+						Name:      picked.GetPodName(cluster),
+						Namespace: cluster.Namespace,
 					}
 					Expect(k8sClient.Delete(context.Background(), pod)).NotTo(HaveOccurred())
 				})
@@ -509,10 +491,8 @@ var _ = Describe("update_pods", func() {
 				BeforeEach(func() {
 					picked = internal.PickProcessGroups(cluster, fdbv1beta2.ProcessClassStorage, 1)[0]
 					pod := &corev1.Pod{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      picked.GetPodName(cluster),
-							Namespace: cluster.Namespace,
-						},
+						Name:      picked.GetPodName(cluster),
+						Namespace: cluster.Namespace,
 					}
 					Expect(k8sClient.Delete(context.Background(), pod)).NotTo(HaveOccurred())
 				})

@@ -28,7 +28,6 @@ import (
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	v1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrlClient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -36,10 +35,8 @@ import (
 func CreateDefaultCluster() *fdbv1beta2.FoundationDBCluster {
 	imageType := fdbv1beta2.ImageTypeSplit
 	return &fdbv1beta2.FoundationDBCluster{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "operator-test-1",
-			Namespace: "my-ns",
-		},
+		Name:      "operator-test-1",
+		Namespace: "my-ns",
 		Spec: fdbv1beta2.FoundationDBClusterSpec{
 			Version: fdbv1beta2.Versions.Default.String(),
 			ProcessCounts: fdbv1beta2.ProcessCounts{
@@ -86,10 +83,8 @@ func GetEnvVars(container v1.Container) map[string]*v1.EnvVar {
 func CreateDefaultBackup(cluster *fdbv1beta2.FoundationDBCluster) *fdbv1beta2.FoundationDBBackup {
 	agentCount := 3
 	return &fdbv1beta2.FoundationDBBackup{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cluster.Name,
-			Namespace: cluster.Namespace,
-		},
+		Name:      cluster.Name,
+		Namespace: cluster.Namespace,
 		Spec: fdbv1beta2.FoundationDBBackupSpec{
 			BackupState: fdbv1beta2.BackupStateRunning,
 			Version:     cluster.Spec.Version,

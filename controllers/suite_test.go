@@ -42,7 +42,6 @@ import (
 
 	"github.com/onsi/gomega/gexec"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 
@@ -119,10 +118,8 @@ var _ = AfterEach(func() {
 
 func createDefaultRestore(cluster *fdbv1beta2.FoundationDBCluster) *fdbv1beta2.FoundationDBRestore {
 	return &fdbv1beta2.FoundationDBRestore{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cluster.Name,
-			Namespace: cluster.Namespace,
-		},
+		Name:      cluster.Name,
+		Namespace: cluster.Namespace,
 		Spec: fdbv1beta2.FoundationDBRestoreSpec{
 			BlobStoreConfiguration: &fdbv1beta2.BlobStoreConfiguration{
 				AccountName: "test@test-service",
@@ -162,10 +159,8 @@ func reconcileObject(
 		result, err = reconciler.Reconcile(
 			context.TODO(),
 			reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: metadata.Namespace,
-					Name:      metadata.Name,
-				},
+				Namespace: metadata.Namespace,
+				Name:      metadata.Name,
 			},
 		)
 		if err != nil {

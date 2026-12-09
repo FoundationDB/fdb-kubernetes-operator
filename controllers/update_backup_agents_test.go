@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/internal"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -101,11 +100,9 @@ func setupUnreadyDeploymentWithTerminalPod(
 	Expect(k8sClient.Status().Update(ctx, deployment)).To(Succeed())
 
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "terminal-backup-agent",
-			Namespace: backup.Namespace,
-			Labels:    deployment.Spec.Selector.MatchLabels,
-		},
+		Name:      "terminal-backup-agent",
+		Namespace: backup.Namespace,
+		Labels:    deployment.Spec.Selector.MatchLabels,
 		Spec: corev1.PodSpec{
 			Containers: []corev1.Container{
 				{Name: "backup-agent", Image: fdbv1beta2.FoundationDBKubernetesBaseImage},

@@ -53,7 +53,6 @@ import (
 	"github.com/go-logr/logr"
 	"github.com/onsi/gomega/gmeasure"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/internal"
@@ -1338,11 +1337,9 @@ var _ = Describe("Localities", func() {
 				},
 			},
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test",
-					Labels: map[string]string{
-						fdbv1beta2.FDBProcessGroupIDLabel: "test",
-					},
+				Name: "test",
+				Labels: map[string]string{
+					fdbv1beta2.FDBProcessGroupIDLabel: "test",
 				},
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{
@@ -1388,10 +1385,8 @@ var _ = Describe("Localities", func() {
 				},
 			},
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						internal.MockUnreachableAnnotation: "true",
-					},
+				Annotations: map[string]string{
+					internal.MockUnreachableAnnotation: "true",
 				},
 			},
 			Info{},
@@ -1412,11 +1407,9 @@ var _ = Describe("Localities", func() {
 				},
 			},
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test",
-					Labels: map[string]string{
-						fdbv1beta2.FDBProcessGroupIDLabel: "test",
-					},
+				Name: "test",
+				Labels: map[string]string{
+					fdbv1beta2.FDBProcessGroupIDLabel: "test",
 				},
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{
@@ -1469,11 +1462,9 @@ var _ = Describe("Localities", func() {
 				},
 			},
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test",
-					Labels: map[string]string{
-						fdbv1beta2.FDBProcessGroupIDLabel: "test",
-					},
+				Name: "test",
+				Labels: map[string]string{
+					fdbv1beta2.FDBProcessGroupIDLabel: "test",
 				},
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{

@@ -1690,11 +1690,9 @@ func (fdbCluster *FdbCluster) CreateTesterDeployment(
 	}
 
 	deploy := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      deploymentName,
-			Namespace: fdbCluster.Namespace(),
-			Labels:    deploymentLabels,
-		},
+		Name:      deploymentName,
+		Namespace: fdbCluster.Namespace(),
+		Labels:    deploymentLabels,
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(int32(replicas)),
 			Selector: &metav1.LabelSelector{
@@ -1836,44 +1834,32 @@ func (fdbCluster *FdbCluster) CreateTesterDeployment(
 					Volumes: []corev1.Volume{
 						{
 							Name: "config-map",
-							VolumeSource: corev1.VolumeSource{
-								ConfigMap: &corev1.ConfigMapVolumeSource{
-									LocalObjectReference: corev1.LocalObjectReference{
-										Name: fdbCluster.Name() + "-config",
-									},
-									Items: []corev1.KeyToPath{
-										{
-											Key:  fdbv1beta2.ClusterFileKey,
-											Path: "fdb.cluster",
-										},
+							ConfigMap: &corev1.ConfigMapVolumeSource{
+								Name: fdbCluster.Name() + "-config",
+								Items: []corev1.KeyToPath{
+									{
+										Key:  fdbv1beta2.ClusterFileKey,
+										Path: "fdb.cluster",
 									},
 								},
 							},
 						},
 						{
-							Name: "data",
-							VolumeSource: corev1.VolumeSource{
-								EmptyDir: &corev1.EmptyDirVolumeSource{},
-							},
+							Name:     "data",
+							EmptyDir: &corev1.EmptyDirVolumeSource{},
 						},
 						{
-							Name: "logs",
-							VolumeSource: corev1.VolumeSource{
-								EmptyDir: &corev1.EmptyDirVolumeSource{},
-							},
+							Name:     "logs",
+							EmptyDir: &corev1.EmptyDirVolumeSource{},
 						},
 						{
-							Name: "dynamic-conf",
-							VolumeSource: corev1.VolumeSource{
-								EmptyDir: &corev1.EmptyDirVolumeSource{},
-							},
+							Name:     "dynamic-conf",
+							EmptyDir: &corev1.EmptyDirVolumeSource{},
 						},
 						{
 							Name: "fdb-certs",
-							VolumeSource: corev1.VolumeSource{
-								Secret: &corev1.SecretVolumeSource{
-									SecretName: fdbCluster.factory.GetSecretName(),
-								},
+							Secret: &corev1.SecretVolumeSource{
+								SecretName: fdbCluster.factory.GetSecretName(),
 							},
 						},
 					},

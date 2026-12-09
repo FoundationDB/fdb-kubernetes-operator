@@ -34,7 +34,6 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	ctrlClient "sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -81,13 +80,11 @@ var _ = Describe("replace_misconfigured_pods", func() {
 				}
 
 				pod = &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessGroupIDLabel: processGroupName,
-							fdbv1beta2.FDBProcessClassLabel:   string(processGroup.ProcessClass),
-						},
-						Annotations: map[string]string{},
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessGroupIDLabel: processGroupName,
+						fdbv1beta2.FDBProcessClassLabel:   string(processGroup.ProcessClass),
 					},
+					Annotations: map[string]string{},
 				}
 
 				spec, err := internal.GetPodSpec(cluster, processGroup)
@@ -934,13 +931,11 @@ var _ = Describe("replace_misconfigured_pods", func() {
 				}
 
 				pod = &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessGroupIDLabel: processGroupName,
-							fdbv1beta2.FDBProcessClassLabel:   string(processGroup.ProcessClass),
-						},
-						Annotations: map[string]string{},
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessGroupIDLabel: processGroupName,
+						fdbv1beta2.FDBProcessClassLabel:   string(processGroup.ProcessClass),
 					},
+					Annotations: map[string]string{},
 				}
 
 				spec, err := internal.GetPodSpec(cluster, processGroup)
