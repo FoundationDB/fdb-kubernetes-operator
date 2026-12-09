@@ -33,7 +33,6 @@ import (
 	"k8s.io/utils/ptr"
 
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 
@@ -671,17 +670,13 @@ func (factory *Factory) CreateFDBOperatorIfAbsent(ctx context.Context, namespace
 	// Make sure we delete the cluster scoped objects.
 	factory.AddShutdownHook(func() error {
 		factory.Delete(context.Background(), &rbacv1.ClusterRole{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      namespace + "-operator-manager-clusterrole",
-				Namespace: namespace,
-			},
+			Name:      namespace + "-operator-manager-clusterrole",
+			Namespace: namespace,
 		})
 
 		factory.Delete(context.Background(), &rbacv1.ClusterRoleBinding{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      namespace + "-operator-manager-clusterrolebinding",
-				Namespace: namespace,
-			},
+			Name:      namespace + "-operator-manager-clusterrolebinding",
+			Namespace: namespace,
 		})
 
 		return nil

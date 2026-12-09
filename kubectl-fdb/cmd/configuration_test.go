@@ -26,7 +26,6 @@ import (
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -35,10 +34,8 @@ var _ = Describe("[plugin] configuration command", func() {
 		When("using a single region cluster", func() {
 			BeforeEach(func() {
 				cluster = &fdbv1beta2.FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test",
-						Namespace: "test",
-					},
+					Name:      "test",
+					Namespace: "test",
 					Spec: fdbv1beta2.FoundationDBClusterSpec{
 						DatabaseConfiguration: fdbv1beta2.DatabaseConfiguration{
 							Regions: []fdbv1beta2.Region{
@@ -77,10 +74,8 @@ var _ = Describe("[plugin] configuration command", func() {
 		When("using a multi region cluster", func() {
 			BeforeEach(func() {
 				cluster = &fdbv1beta2.FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test",
-						Namespace: "test",
-					},
+					Name:      "test",
+					Namespace: "test",
 					Spec: fdbv1beta2.FoundationDBClusterSpec{
 						DatabaseConfiguration: fdbv1beta2.DatabaseConfiguration{
 							Regions: []fdbv1beta2.Region{

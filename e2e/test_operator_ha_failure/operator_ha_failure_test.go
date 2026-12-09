@@ -98,17 +98,13 @@ var _ = Describe("Operator HA Failure tests", Label("e2e"), func() {
 			experiments = append(experiments, factory.InjectPartitionBetween(
 				ctx,
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces:     []string{primary.Namespace()},
-						LabelSelectors: primary.GetCachedCluster().GetMatchLabels(),
-					},
+					Namespaces:     []string{primary.Namespace()},
+					LabelSelectors: primary.GetCachedCluster().GetMatchLabels(),
 				},
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces: []string{
-							remote.Namespace(),
-							remoteSatellite.Namespace(),
-						},
+					Namespaces: []string{
+						remote.Namespace(),
+						remoteSatellite.Namespace(),
 					},
 				}))
 
@@ -116,17 +112,13 @@ var _ = Describe("Operator HA Failure tests", Label("e2e"), func() {
 			experiments = append(experiments, factory.InjectPartitionBetween(
 				ctx,
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces:     []string{primarySatellite.Namespace()},
-						LabelSelectors: primarySatellite.GetCachedCluster().GetMatchLabels(),
-					},
+					Namespaces:     []string{primarySatellite.Namespace()},
+					LabelSelectors: primarySatellite.GetCachedCluster().GetMatchLabels(),
 				},
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces: []string{
-							remote.Namespace(),
-							remoteSatellite.Namespace(),
-						},
+					Namespaces: []string{
+						remote.Namespace(),
+						remoteSatellite.Namespace(),
 					},
 				}))
 

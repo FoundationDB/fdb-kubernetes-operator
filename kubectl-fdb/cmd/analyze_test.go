@@ -50,11 +50,9 @@ func getCluster(
 	processGroups []*fdbv1beta2.ProcessGroupStatus,
 ) *fdbv1beta2.FoundationDBCluster {
 	return &fdbv1beta2.FoundationDBCluster{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       clusterName,
-			Namespace:  namespace,
-			Generation: 1,
-		},
+		Name:       clusterName,
+		Namespace:  namespace,
+		Generation: 1,
 		Spec: fdbv1beta2.FoundationDBClusterSpec{
 			ProcessCounts: fdbv1beta2.ProcessCounts{
 				Storage: 1,
@@ -83,17 +81,15 @@ func getPodList(
 	return &corev1.PodList{
 		Items: []corev1.Pod{
 			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "storage-1",
-					Namespace: namespace,
-					Labels: map[string]string{
-						fdbv1beta2.FDBProcessClassLabel:   string(fdbv1beta2.ProcessClassStorage),
-						fdbv1beta2.FDBClusterLabel:        clusterName,
-						fdbv1beta2.FDBProcessGroupIDLabel: "storage-1",
-					},
-					DeletionTimestamp: deletionTimestamp,
+				Name:      "storage-1",
+				Namespace: namespace,
+				Labels: map[string]string{
+					fdbv1beta2.FDBProcessClassLabel:   string(fdbv1beta2.ProcessClassStorage),
+					fdbv1beta2.FDBClusterLabel:        clusterName,
+					fdbv1beta2.FDBProcessGroupIDLabel: "storage-1",
 				},
-				Status: status,
+				DeletionTimestamp: deletionTimestamp,
+				Status:            status,
 			},
 		},
 	}

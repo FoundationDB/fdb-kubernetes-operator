@@ -27,7 +27,6 @@ import (
 	"time"
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -121,9 +120,7 @@ var _ = Describe("common_test", func() {
 
 			var err error
 			file, err = createClusterFileForCommandLine(&fdbv1beta2.FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					UID: types.UID(uid),
-				},
+				UID: types.UID(uid),
 			})
 			Expect(err).NotTo(HaveOccurred())
 		})

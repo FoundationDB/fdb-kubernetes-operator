@@ -251,10 +251,8 @@ func chaosNamespaceLabelSelector(
 	labelSelector map[string]string,
 ) chaosmesh.PodSelectorSpec {
 	return chaosmesh.PodSelectorSpec{
-		GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-			Namespaces:     namespaces,
-			LabelSelectors: labelSelector,
-		},
+		Namespaces:     namespaces,
+		LabelSelectors: labelSelector,
 	}
 }
 
@@ -263,10 +261,8 @@ func chaosNamespaceLabelRequirement(
 	labelSelectorRequirement chaosmesh.LabelSelectorRequirements,
 ) chaosmesh.PodSelectorSpec {
 	return chaosmesh.PodSelectorSpec{
-		GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-			Namespaces:          namespaces,
-			ExpressionSelectors: labelSelectorRequirement,
-		},
+		Namespaces:          namespaces,
+		ExpressionSelectors: labelSelectorRequirement,
 	}
 }
 

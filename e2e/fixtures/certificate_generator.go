@@ -33,7 +33,6 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // Generated HashKey from int.
@@ -152,9 +151,7 @@ func (factory *Factory) GenerateCertificate() (*corev1.Secret, error) {
 
 	return &corev1.Secret{
 		Type: corev1.SecretTypeTLS,
-		ObjectMeta: metav1.ObjectMeta{
-			Name: factory.RandStringRunes(32),
-		},
+		Name: factory.RandStringRunes(32),
 		// Let the Kubernetes API do the base64 encoding
 		StringData: map[string]string{
 			"tls.crt": certPEM.String() + caPEM.String(),

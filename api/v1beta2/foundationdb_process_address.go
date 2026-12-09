@@ -137,10 +137,11 @@ func ProcessAddressesStringWithoutFlags(pAddrs []ProcessAddress, sep string) str
 	return sb.String()
 }
 
-// UnmarshalJSON defines the parsing method for the ProcessAddress field from JSON to struct
-func (address *ProcessAddress) UnmarshalJSON(data []byte) error {
-	trimmed := strings.Trim(string(data), "\"")
-	parsedAddr, err := ParseProcessAddress(trimmed)
+// UnmarshalText defines the parsing method for the ProcessAddress field from its string representation. Implementing
+// the text interface instead of UnmarshalJSON makes sure the encoding/json and encoding/json/v2 packages only pass
+// valid JSON strings (already unescaped) to this method.
+func (address *ProcessAddress) UnmarshalText(data []byte) error {
+	parsedAddr, err := ParseProcessAddress(string(data))
 	if err != nil {
 		return err
 	}
@@ -150,9 +151,9 @@ func (address *ProcessAddress) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON defines the parsing method for the ProcessAddress field from struct to JSON
-func (address ProcessAddress) MarshalJSON() ([]byte, error) {
-	return fmt.Appendf(nil, "\"%s\"", address.String()), nil
+// MarshalText defines the marshalling method for the ProcessAddress field from struct to its string representation.
+func (address ProcessAddress) MarshalText() ([]byte, error) {
+	return []byte(address.String()), nil
 }
 
 // ParseProcessAddress parses a structured address from its string

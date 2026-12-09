@@ -21,7 +21,7 @@
 package fdbclient
 
 import (
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -53,7 +53,7 @@ func parseMachineReadableStatus(
 	checkForProcesses bool,
 ) (*fdbv1beta2.FoundationDBStatus, error) {
 	status := &fdbv1beta2.FoundationDBStatus{}
-	err := json.Unmarshal(contents, status)
+	err := jsonv2.Unmarshal(contents, status)
 	if err != nil {
 		return nil, err
 	}

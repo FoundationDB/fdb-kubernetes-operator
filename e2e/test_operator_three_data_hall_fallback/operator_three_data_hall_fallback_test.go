@@ -157,11 +157,9 @@ func failDataHall(ctx context.Context, dataHall string) *fixtures.ChaosMeshExper
 	return factory.InjectPodFailure(
 		ctx,
 		chaosmesh.PodSelectorSpec{
-			GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-				Namespaces:     []string{fdbCluster.Namespace()},
-				LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
-			},
-			NodeSelectors: map[string]string{corev1.LabelTopologyZone: dataHall},
+			Namespaces:     []string{fdbCluster.Namespace()},
+			LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
+			NodeSelectors:  map[string]string{corev1.LabelTopologyZone: dataHall},
 		},
 	)
 }

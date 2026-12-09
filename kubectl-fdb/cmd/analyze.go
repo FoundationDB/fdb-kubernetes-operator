@@ -23,7 +23,7 @@ package cmd
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"sort"
@@ -575,7 +575,7 @@ func getStatus(
 	}
 
 	status := &fdbv1beta2.FoundationDBStatus{}
-	err = json.Unmarshal(content, status)
+	err = jsonv2.Unmarshal(content, status)
 	if err != nil {
 		return nil, err
 	}

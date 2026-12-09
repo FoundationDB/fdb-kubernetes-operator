@@ -30,7 +30,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/rest"
 )
 
@@ -46,13 +45,11 @@ var _ = Describe("[plugin] exec command", func() {
 
 		BeforeEach(func() {
 			Expect(k8sClient.Create(context.TODO(), &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "storage-1",
-					Namespace: namespace,
-					Labels: map[string]string{
-						fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
-						fdbv1beta2.FDBClusterLabel:      clusterName,
-					},
+				Name:      "storage-1",
+				Namespace: namespace,
+				Labels: map[string]string{
+					fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
+					fdbv1beta2.FDBClusterLabel:      clusterName,
 				},
 			})).NotTo(HaveOccurred())
 		})

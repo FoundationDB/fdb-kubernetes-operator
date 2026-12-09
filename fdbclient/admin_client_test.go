@@ -37,7 +37,6 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 )
@@ -531,9 +530,7 @@ var _ = Describe("admin_client_test", func() {
 		JustBeforeEach(func() {
 			cliClient := &cliAdminClient{
 				Cluster: &fdbv1beta2.FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						UID: types.UID("1234"),
-					},
+					UID: types.UID("1234"),
 				},
 				log:       logr.Discard(),
 				cmdRunner: mockRunner,
@@ -1308,10 +1305,8 @@ protocol fdb00b071010000`,
 
 			cliClient = &cliAdminClient{
 				Cluster: &fdbv1beta2.FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test",
-						Namespace: "test",
-					},
+					Name:      "test",
+					Namespace: "test",
 					Spec: fdbv1beta2.FoundationDBClusterSpec{
 						Version: "7.3.1",
 					},
@@ -1370,10 +1365,8 @@ protocol fdb00b071010000`,
 
 			cliClient = &cliAdminClient{
 				Cluster: &fdbv1beta2.FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test",
-						Namespace: "test",
-					},
+					Name:      "test",
+					Namespace: "test",
 					Spec: fdbv1beta2.FoundationDBClusterSpec{
 						Version: "7.3.1",
 					},
