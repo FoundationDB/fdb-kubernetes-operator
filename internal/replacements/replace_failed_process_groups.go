@@ -132,19 +132,19 @@ func nodeTaintReplacementsAllowed(
 	return allowed, nil
 }
 
-// ReplaceFailedProcessGroups flags failed processes groups for removal. The first return value will indicate if any
-// new Process Group was removed and the second return value will indicate if there are more Process Groups that
-// needs a replacement, but the operator is not allowed to replace those as the limit is reached.
+// ReplaceFailedProcessGroups flags failed process groups for removal and reports eligible replacements blocked by a limit.
+// Errors are returned before any process groups are marked for removal.
 func ReplaceFailedProcessGroups(
 	logger logr.Logger,
 	cluster *fdbv1beta2.FoundationDBCluster,
 	status *fdbv1beta2.FoundationDBStatus,
 	hasDesiredFaultTolerance bool,
-) (bool, bool) {
+) (Result, error) {
+	result := Result{}
 	// Automatic replacements are disabled or set to 0, so we don't have to check anything further
 	if !cluster.GetEnableAutomaticReplacements() ||
 		cluster.GetMaxConcurrentAutomaticReplacements() == 0 {
-		return false, false
+		return result, nil
 	}
 
 	ignore := map[fdbv1beta2.ProcessGroupID]fdbv1beta2.None{}
@@ -152,18 +152,20 @@ func ReplaceFailedProcessGroups(
 	for _, targets := range crashLoopContainerProcessGroups {
 		// If all Process Groups are targeted to be crash looping, we can skip any further work.
 		if _, ok := targets["*"]; ok {
-			return false, false
+			return result, nil
 		}
 
 		ignore = targets
 	}
 
+	budget, err := newSurplusBudget(cluster)
+	if err != nil {
+		return result, err
+	}
 	maxReplacements, faultDomainsWithReplacements := getReplacementInformation(
 		cluster,
 		cluster.GetMaxConcurrentAutomaticReplacements(),
 	)
-	hasReplacement := false
-	hasMoreFailedProcesses := false
 	localitiesUsedForExclusion := cluster.UseLocalitiesForExclusion()
 	failureDetectionTimeSeconds := cluster.GetFailureDetectionTimeSeconds()
 	taintReplacementTimeSeconds := cluster.GetTaintReplacementTimeSeconds()
@@ -248,9 +250,11 @@ func ReplaceFailedProcessGroups(
 		) {
 			// If there are more processes that should be replaced but we hit the replace limit, we want to make sure
 			// the controller queues another reconciliation to eventually replace this failed process group.
-			hasMoreFailedProcesses = true
+			result.Pending = true
 			logger.Info(
 				"Detected replace process group but cannot replace it because we hit the replacement limit",
+				"limitReason",
+				"concurrency",
 				"processGroupID",
 				processGroup.ProcessGroupID,
 				"failureCondition",
@@ -267,6 +271,19 @@ func ReplaceFailedProcessGroups(
 			)
 			continue
 		}
+		if !budget.tryReserve(
+			logger.WithValues("processGroupID", processGroup.ProcessGroupID),
+			processGroup.ProcessClass,
+		) {
+			result.SurplusPending = true
+			continue
+		}
+
+		processGroup.MarkForRemoval()
+		result.Changed = true
+		processGroup.ExclusionSkipped = skipExclusion
+		maxReplacements--
+		faultDomainsWithReplacements[processGroup.FaultDomain] = fdbv1beta2.None{}
 
 		logger.Info(
 			"Replace process group",
@@ -284,13 +301,7 @@ func ReplaceFailedProcessGroups(
 				time.Unix(failureTime, 0).UTC().String(),
 			),
 		)
-
-		processGroup.MarkForRemoval()
-		hasReplacement = true
-		processGroup.ExclusionSkipped = skipExclusion
-		maxReplacements--
-		faultDomainsWithReplacements[processGroup.FaultDomain] = fdbv1beta2.None{}
 	}
 
-	return hasReplacement, hasMoreFailedProcesses
+	return result, nil
 }

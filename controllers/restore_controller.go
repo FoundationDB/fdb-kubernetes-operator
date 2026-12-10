@@ -211,13 +211,18 @@ func (r *FoundationDBRestoreReconciler) updateOrApply(
 				APIVersion: restore.APIVersion,
 			},
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      restore.Name,
-				Namespace: restore.Namespace,
+				Name:            restore.Name,
+				Namespace:       restore.Namespace,
+				ResourceVersion: restore.ResourceVersion,
 			},
 			Status: restore.Status,
 		}
 
-		return applyResource(ctx, r, patch)
+		if err := applyResource(ctx, r, patch); err != nil {
+			return err
+		}
+		restore.ResourceVersion = patch.ResourceVersion
+		return nil
 	}
 
 	return r.Status().Update(ctx, restore)

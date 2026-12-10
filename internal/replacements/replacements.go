@@ -41,7 +41,18 @@ import (
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/podmanager"
 )
 
+// Result reports status changes and deferred work found during replacement selection.
+type Result struct {
+	// Changed reports whether any process groups were marked for removal and must be persisted.
+	Changed bool
+	// Pending reports whether automatic selection found an eligible candidate blocked by a concurrency or fault-domain limit.
+	Pending bool
+	// SurplusPending reports whether selection found an eligible candidate blocked by its process class's surplus limit.
+	SurplusPending bool
+}
+
 // ReplaceMisconfiguredProcessGroups checks if the cluster has any misconfigured process groups that must be replaced.
+// Errors are returned before any process groups are marked for removal.
 func ReplaceMisconfiguredProcessGroups(
 	ctx context.Context,
 	podManager podmanager.PodLifecycleManager,
@@ -49,13 +60,21 @@ func ReplaceMisconfiguredProcessGroups(
 	log logr.Logger,
 	cluster *fdbv1beta2.FoundationDBCluster,
 	replaceOnSecurityContextChange bool,
-) (bool, error) {
-	hasReplacements := false
+) (Result, error) {
+	result := Result{}
+	budget, err := newSurplusBudget(cluster)
+	if err != nil {
+		return result, err
+	}
 
 	maxReplacements, _ := getReplacementInformation(cluster, cluster.GetMaxConcurrentReplacements())
 	for _, processGroup := range cluster.Status.ProcessGroups {
 		if maxReplacements <= 0 {
-			log.Info("Early abort, reached limit of concurrent replacements")
+			log.Info(
+				"Early abort, reached limit of concurrent replacements",
+				"limitReason",
+				"concurrency",
+			)
 			break
 		}
 
@@ -77,14 +96,22 @@ func ReplaceMisconfiguredProcessGroups(
 			continue
 		}
 
-		if needsReplacement {
-			processGroup.MarkForRemoval()
-			hasReplacements = true
-			maxReplacements--
+		if !needsReplacement {
+			continue
 		}
+		if !budget.tryReserve(
+			log.WithValues("processGroupID", processGroup.ProcessGroupID),
+			processGroup.ProcessClass,
+		) {
+			result.SurplusPending = true
+			continue
+		}
+		processGroup.MarkForRemoval()
+		result.Changed = true
+		maxReplacements--
 	}
 
-	return hasReplacements, nil
+	return result, nil
 }
 
 // ProcessGroupNeedsReplacements checks if a process group needs to be replaced.

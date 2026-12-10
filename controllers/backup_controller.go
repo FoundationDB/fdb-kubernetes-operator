@@ -293,13 +293,18 @@ func (r *FoundationDBBackupReconciler) updateOrApply(
 				APIVersion: backup.APIVersion,
 			},
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      backup.Name,
-				Namespace: backup.Namespace,
+				Name:            backup.Name,
+				Namespace:       backup.Namespace,
+				ResourceVersion: backup.ResourceVersion,
 			},
 			Status: backup.Status,
 		}
 
-		return applyResource(ctx, r, patch)
+		if err := applyResource(ctx, r, patch); err != nil {
+			return err
+		}
+		backup.ResourceVersion = patch.ResourceVersion
+		return nil
 	}
 
 	return r.Status().Update(ctx, backup)

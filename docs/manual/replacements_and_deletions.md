@@ -28,6 +28,62 @@ The following changes can only be rolled out through replacement:
 The number of inflight replacements can be configured by setting `maxConcurrentReplacements`, per default the operator will replace all misconfigured process groups.
 Depending on the cluster size this can require a quota that is has double the capacity of the actual required resources.
 
+## Limiting Retained Process Groups
+
+Excluded process groups stop consuming replacement concurrency slots before their Pods and PVCs are deleted.
+If cleanup stalls, repeated replacements can therefore accumulate resources.
+Set `automationOptions.maxSurplusProcessGroups` to limit new allocations per process class to the desired count plus an allowance:
+
+```yaml
+spec:
+  automationOptions:
+    maxSurplusProcessGroups:
+      storage: 2
+```
+
+With a desired count of 10 storage groups, this configuration stops new storage allocations at 12 recorded groups.
+Every group in `status.processGroups` counts, including pending allocations and groups marked for removal or fully excluded.
+Capacity is released only when the group is retired from status; deleting its resources alone does not release capacity.
+This is a strict limit on new allocations, including successors for failed or manually removed groups that are still awaiting exclusion.
+An existing backlog, or reducing the desired count or allowance, can leave the recorded count above the limit; further allocations then wait for normal retirement.
+Omitted classes retain the existing behavior.
+An allowance of zero permits no surplus, so planned and automatic replacements at the desired count cannot proceed.
+The CRD rejects unknown process-class keys and zero allowances in either of these configurations:
+
+* The desired fault tolerance is zero, such as with `single` redundancy. A manual removal at the desired count needs a successor before exclusion can proceed, so zero would prevent both allocation and exclusion indefinitely.
+* The Pod update strategy replaces that class: every class with `Replace`, or every supported class except `storage` with the default `ReplaceTransactionSystem`. Pod-spec rollouts would otherwise stall indefinitely because the operator cannot fall back to deleting these Pods.
+
+Use a positive allowance or omit the class limit in these configurations.
+With nonzero fault tolerance, zero is allowed for storage under the default strategy, or for any supported class under `Delete`.
+Even then, changes that require replacement, such as PVC or node-selector changes, stall indefinitely at the desired count until capacity is made available.
+The operator also validates these rules during reconciliation as a fallback for clusters using an older CRD.
+
+The limit applies to planned and automatic replacements, which reserve capacity for their successors, and to new process-group allocations.
+Manual removal requests still mark their groups for removal, but their successor allocations obey the same cap.
+Existing replacement concurrency limits and deletion safeguards continue to apply.
+This setting bounds recorded group allocations within one cluster; it does not coordinate shared quotas, limit storage bytes, or remove an existing backlog.
+Resources missing from status are outside the count unless the operator rediscovers their groups.
+
+This is an optional tradeoff: a full cap can block recovery indefinitely while groups wait for cleanup or status retirement.
+The operator continues retrying and running later cleanup steps, but does not bypass their safety checks.
+
+For example, with four desired storage groups and zero surplus, manually removing a failed group does not permit a fifth allocation.
+Cleanup may exclude the missing group but retain its resources while the database has degraded redundancy.
+If restoring redundancy requires a successor, cleanup waits for recovery while allocation waits for status retirement.
+A positive allowance reduces this risk but does not guarantee recovery from every failure pattern.
+
+Look for log entries with `limitReason=surplus`, which identify allocation or replacement admission blocked by the cap.
+Inspect the reported process class and counts, the groups marked for removal in `status.processGroups`, their Pods and PVCs, and the operator logs for blocked exclusion or deletion.
+In particular, `Removals cannot proceed because cluster has degraded fault tolerance` indicates that deletion is waiting for database recovery.
+Restore failed capacity or resolve the cleanup blocker to make progress within the configured cap.
+If additional resources are available, an operator can explicitly increase the allowance or remove the class entry; the controller never grants that exception automatically.
+
+Small allowances can split a transaction-system rollout into multiple exclusion waves because each successor slot can only be reused after its predecessor retires from status.
+This can cause more transaction-system recoveries and a longer rollout than replacing the whole transaction system together.
+The exact number of recoveries depends on active roles, readiness, concurrency limits, and cleanup timing; it is not determined by the allowance alone.
+
+See the [automation options reference](../cluster_spec.md#foundationdbclusterautomationoptions) for the configuration fields.
+
 ## Using The Maintenance Mode
 
 The FoundationDB Kubernetes operator supports to make use of the [maintenance mode](https://github.com/apple/foundationdb/wiki/Maintenance-mode) in FoundationDB.

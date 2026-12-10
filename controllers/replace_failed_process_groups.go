@@ -85,14 +85,17 @@ func (c replaceFailedProcessGroups) reconcile(
 		status,
 		cluster,
 	)
-	hasReplacement, hasMoreFailedProcesses := replacements.ReplaceFailedProcessGroups(
+	result, err := replacements.ReplaceFailedProcessGroups(
 		logger,
 		cluster,
 		status,
 		hasDesiredFaultTolerance,
 	)
+	if err != nil {
+		return &requeue{curError: err}
+	}
 	// If the reconciler replaced at least one process group we want to update the status and requeue.
-	if hasReplacement {
+	if result.Changed {
 		err := r.updateOrApply(ctx, cluster)
 		if err != nil {
 			return &requeue{curError: err}
@@ -100,10 +103,17 @@ func (c replaceFailedProcessGroups) reconcile(
 
 		return &requeue{message: "Removals have been updated in the cluster status"}
 	}
+	if result.SurplusPending {
+		return &requeue{
+			message:        "Replacements are waiting for process group allocation headroom",
+			delayedRequeue: true,
+			delay:          surplusRequeueDelay,
+		}
+	}
 
 	// If there are more failed processes that are not yet automatically replaced, we want the controller to requeue this
 	// request to make sure it takes another attempt to replace the faulty process group(s).
-	if hasMoreFailedProcesses {
+	if result.Pending {
 		return &requeue{
 			message:        "More failed process groups are detected",
 			delayedRequeue: true,

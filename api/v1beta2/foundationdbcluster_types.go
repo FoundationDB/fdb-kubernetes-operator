@@ -106,6 +106,7 @@ func init() {
 }
 
 // FoundationDBClusterSpec defines the desired state of a cluster.
+// +kubebuilder:validation:XValidation:rule="!has(self.automationOptions) || !has(self.automationOptions.maxSurplusProcessGroups) || !has(self.databaseConfiguration) || !has(self.databaseConfiguration.redundancy_mode) || size(self.databaseConfiguration.redundancy_mode) == 0 || self.databaseConfiguration.redundancy_mode in ['double', 'triple', 'three_data_hall', 'three_data_hall_fallback'] || self.automationOptions.maxSurplusProcessGroups.all(k, self.automationOptions.maxSurplusProcessGroups[k] != 0)",message="maxSurplusProcessGroups must be positive when desired fault tolerance is zero"
 type FoundationDBClusterSpec struct {
 	// Version defines the version of FoundationDB the cluster should run.
 	// +kubebuilder:validation:Pattern:=(\d+)\.(\d+)\.(\d+)
@@ -1277,8 +1278,13 @@ type ClusterHealth struct {
 	DataMovementPriority int `json:"dataMovementPriority,omitempty"`
 }
 
+// ProcessGroupSurplusLimit is a nonnegative number of process groups above the desired count.
+// +kubebuilder:validation:Minimum=0
+type ProcessGroupSurplusLimit int
+
 // FoundationDBClusterAutomationOptions provides flags for enabling or disabling
 // operations that can be performed on a cluster.
+// +kubebuilder:validation:XValidation:rule="!has(self.maxSurplusProcessGroups) || self.maxSurplusProcessGroups.all(k, self.maxSurplusProcessGroups[k] != 0 || (has(self.podUpdateStrategy) && self.podUpdateStrategy == 'Delete') || (k == 'storage' && (!has(self.podUpdateStrategy) || self.podUpdateStrategy != 'Replace')))",message="maxSurplusProcessGroups must be positive for process classes replaced by podUpdateStrategy"
 type FoundationDBClusterAutomationOptions struct {
 	// ConfigureDatabase defines whether the operator is allowed to reconfigure
 	// the database.
@@ -1335,6 +1341,14 @@ type FoundationDBClusterAutomationOptions struct {
 	// operator is allowed to replace on further process group.
 	// +kubebuilder:validation:Minimum=0
 	MaxConcurrentReplacements *int `json:"maxConcurrentReplacements,omitempty"`
+
+	// MaxSurplusProcessGroups limits allocations per processCounts class to the desired count plus its allowance;
+	// omitted classes are unlimited and every group counts until its status entry is retired.
+	// Zero allows no surplus and is invalid with zero desired fault tolerance or a podUpdateStrategy that replaces the class.
+	// See https://github.com/FoundationDB/fdb-kubernetes-operator/blob/main/docs/manual/replacements_and_deletions.md#limiting-retained-process-groups.
+	// +kubebuilder:validation:MaxProperties=20
+	// +kubebuilder:validation:XValidation:rule="self.all(k, k in ['unset', 'storage', 'transaction', 'resolution', 'tester', 'test', 'proxy', 'commit_proxy', 'grv_proxy', 'master', 'stateless', 'log', 'cluster_controller', 'router', 'fast_restore', 'data_distributor', 'coordinator', 'ratekeeper', 'storage_cache', 'backup'])",message="maxSurplusProcessGroups keys must be supported processCounts classes"
+	MaxSurplusProcessGroups map[ProcessClass]ProcessGroupSurplusLimit `json:"maxSurplusProcessGroups,omitempty"`
 
 	// DeletionMode defines the deletion mode for this cluster. This can be
 	// PodUpdateModeNone, PodUpdateModeAll, PodUpdateModeZone or PodUpdateModeProcessGroup. The
@@ -3469,6 +3483,31 @@ func (cluster *FoundationDBCluster) Validate(
 				cluster.Spec.Version,
 			),
 		)
+	}
+
+	for processClass, limit := range cluster.Spec.AutomationOptions.MaxSurplusProcessGroups {
+		if _, supported := processClassIndices[processClass]; !supported {
+			validations = append(validations, fmt.Sprintf(
+				"maxSurplusProcessGroups[%s] is not a supported process class", processClass,
+			))
+		}
+		if limit < 0 {
+			validations = append(validations, fmt.Sprintf(
+				"maxSurplusProcessGroups[%s] must be nonnegative", processClass,
+			))
+		}
+		if limit == 0 && cluster.DesiredFaultTolerance() == 0 {
+			validations = append(validations, fmt.Sprintf(
+				"maxSurplusProcessGroups[%s] must be positive when desired fault tolerance is zero",
+				processClass,
+			))
+		}
+		if limit == 0 && cluster.NeedsReplacement(&ProcessGroupStatus{ProcessClass: processClass}) {
+			validations = append(validations, fmt.Sprintf(
+				"maxSurplusProcessGroups[%s] must be positive when podUpdateStrategy replaces the process class",
+				processClass,
+			))
+		}
 	}
 
 	// Check if all coordinator processes are stateful
