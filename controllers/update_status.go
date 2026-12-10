@@ -851,23 +851,29 @@ func validateProcessGroup(
 	processGroupStatus.UpdateCondition(fdbv1beta2.IncorrectPodSpec, incorrectPodSpec)
 
 	// Check the sidecar image, to ensure the sidecar is running with the desired image.
-	sidecarImage, err := internal.GetSidecarImage(cluster, processGroupStatus.ProcessClass)
-	if err != nil {
-		return err
-	}
-
+	// When the main container image is pinned the sidecar image is no longer part of the
+	// spec hash, so the operator does not control the image the pod runs. A mutating
+	// admission webhook that rewrites image references (for example for registry
+	// mirroring) must not make the sidecar look incorrect.
 	sidecarImageCorrect := true
-	for _, container := range pod.Spec.Containers {
-		if container.Name == fdbv1beta2.SidecarContainerName && container.Image != sidecarImage {
-			logger.Info(
-				"IncorrectSidecarImage",
-				"currentImage",
-				container.Image,
-				"desiredImage",
-				sidecarImage,
-			)
-			sidecarImageCorrect = false
-			break
+	if !cluster.UsePinnedMainContainerImage() {
+		sidecarImage, err := internal.GetSidecarImage(cluster, processGroupStatus.ProcessClass)
+		if err != nil {
+			return err
+		}
+
+		for _, container := range pod.Spec.Containers {
+			if container.Name == fdbv1beta2.SidecarContainerName && container.Image != sidecarImage {
+				logger.Info(
+					"IncorrectSidecarImage",
+					"currentImage",
+					container.Image,
+					"desiredImage",
+					sidecarImage,
+				)
+				sidecarImageCorrect = false
+				break
+			}
 		}
 	}
 
