@@ -33,12 +33,12 @@ import (
 
 var _ = Describe("backup expiration Job", func() {
 	type restoreRequirementTestCase struct {
-		restorableForSeconds   *int64
+		restorableFor          *metav1.Duration
 		restorableAfterVersion *int64
 		expectedArgs           []string
 	}
 	restoreWindow := restoreRequirementTestCase{
-		restorableForSeconds: ptr.To(int64(86400)),
+		restorableFor: ptr.To(metav1.Duration{Duration: 24 * time.Hour}),
 		expectedArgs: []string{
 			"--restorable-after-timestamp",
 			"2026/09/02.00:00:00+0000",
@@ -48,6 +48,37 @@ var _ = Describe("backup expiration Job", func() {
 		restorableAfterVersion: ptr.To(int64(123456789)),
 		expectedArgs:           []string{"--restorable-after-version", "123456789"},
 	}
+	DescribeTable(
+		"limits Job runtime using the policy",
+		func(interval, deadline *metav1.Duration, expectedSeconds int64) {
+			backup := CreateDefaultBackup(CreateDefaultCluster())
+			backup.Spec.Expiration = &fdbv1beta2.BackupExpiration{
+				ExpireAfter: ptr.To(metav1.Duration{Duration: 30 * 24 * time.Hour}),
+				Interval:    interval, ActiveDeadline: deadline,
+			}
+			backup.Status.Expiration = &fdbv1beta2.BackupExpirationStatus{JobName: "expiration-job"}
+			backup.Status.BackupDetails = &fdbv1beta2.FoundationDBBackupStatusBackupDetails{
+				URL: "blobstore://backup",
+			}
+			job, err := BuildBackupExpirationJob(backup, time.Now())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ptr.Deref(job.Spec.ActiveDeadlineSeconds, 0)).To(Equal(expectedSeconds))
+		},
+		Entry("default interval", nil, nil, int64(3600)),
+		Entry(
+			"custom interval",
+			ptr.To(metav1.Duration{Duration: 48 * time.Hour}),
+			nil,
+			int64(172800),
+		),
+		Entry(
+			"explicit deadline",
+			ptr.To(metav1.Duration{Duration: time.Hour}),
+			ptr.To(metav1.Duration{Duration: 4 * time.Hour}),
+			int64(14400),
+		),
+	)
+
 	DescribeTable(
 		"inherits backup runtime configuration without running backup agents or sidecars",
 		func(imageType fdbv1beta2.ImageType, testCase restoreRequirementTestCase) {
@@ -59,8 +90,8 @@ var _ = Describe("backup expiration Job", func() {
 			backup.Spec.ClusterName = "source-cluster"
 			backup.Spec.EncryptionKeyPath = "/keys/backup.key"
 			backup.Spec.Expiration = &fdbv1beta2.BackupExpiration{
-				ExpireAfterSeconds:     172800,
-				RestorableForSeconds:   testCase.restorableForSeconds,
+				ExpireAfter:            ptr.To(metav1.Duration{Duration: 48 * time.Hour}),
+				RestorableFor:          testCase.restorableFor,
 				RestorableAfterVersion: testCase.restorableAfterVersion,
 			}
 			backup.Spec.CustomParameters = fdbv1beta2.FoundationDBCustomParameters{
@@ -103,7 +134,7 @@ var _ = Describe("backup expiration Job", func() {
 				URL: "blobstore://test@store:443/test-backup?bucket=backups",
 			}
 			original := backup.DeepCopy()
-			job, err := GetBackupExpirationJob(
+			job, err := BuildBackupExpirationJob(
 				backup, time.Date(2026, 9, 3, 8, 0, 0, 0, time.FixedZone("SGT", 8*3600)),
 			)
 			Expect(err).NotTo(HaveOccurred())

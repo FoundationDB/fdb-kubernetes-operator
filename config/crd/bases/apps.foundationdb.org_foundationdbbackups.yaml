@@ -138,35 +138,42 @@ spec:
                 type: string
               expiration:
                 properties:
-                  expireAfterSeconds:
-                    format: int64
-                    maximum: 315360000
-                    minimum: 1
-                    type: integer
-                  intervalSeconds:
-                    format: int64
-                    maximum: 86400
-                    minimum: 60
-                    type: integer
+                  activeDeadline:
+                    type: string
+                    x-kubernetes-validations:
+                    - message: expiration.activeDeadline must be at least 1s
+                      rule: duration(self) >= duration('1s')
+                  expireAfter:
+                    type: string
+                    x-kubernetes-validations:
+                    - message: expiration.expireAfter must be between 1s and 87600h
+                      rule: duration(self) >= duration('1s') && duration(self) <=
+                        duration('87600h')
+                  interval:
+                    type: string
+                    x-kubernetes-validations:
+                    - message: expiration.interval must be at least 1m
+                      rule: duration(self) >= duration('1m')
                   restorableAfterVersion:
                     format: int64
                     minimum: 1
                     type: integer
-                  restorableForSeconds:
-                    format: int64
-                    maximum: 315360000
-                    minimum: 1
-                    type: integer
+                  restorableFor:
+                    type: string
+                    x-kubernetes-validations:
+                    - message: expiration.restorableFor must be between 1s and 87600h
+                      rule: duration(self) >= duration('1s') && duration(self) <=
+                        duration('87600h')
                 required:
-                - expireAfterSeconds
+                - expireAfter
                 type: object
                 x-kubernetes-validations:
-                - message: restorableForSeconds must not exceed expireAfterSeconds
-                  rule: '!has(self.restorableForSeconds) || self.restorableForSeconds
-                    <= self.expireAfterSeconds'
-                - message: restorableForSeconds and restorableAfterVersion are mutually
-                    exclusive
-                  rule: '!has(self.restorableForSeconds) || !has(self.restorableAfterVersion)'
+                - message: expiration.restorableFor must not exceed expiration.expireAfter
+                  rule: '!has(self.restorableFor) || duration(self.restorableFor)
+                    <= duration(self.expireAfter)'
+                - message: expiration.restorableFor and expiration.restorableAfterVersion
+                    are mutually exclusive
+                  rule: '!has(self.restorableFor) || !has(self.restorableAfterVersion)'
               imageType:
                 default: split
                 enum:

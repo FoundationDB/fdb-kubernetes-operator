@@ -36,8 +36,8 @@ import (
 
 const backupTimestampLayout = "2006/01/02.15:04:05-0700"
 
-// GetBackupExpirationJob builds a Job using the current expiration policy and backup destination
-func GetBackupExpirationJob(
+// BuildBackupExpirationJob builds a Job using the current expiration policy and backup destination
+func BuildBackupExpirationJob(
 	backup *fdbv1beta2.FoundationDBBackup,
 	now time.Time,
 ) (*batchv1.Job, error) {
@@ -59,7 +59,7 @@ func GetBackupExpirationJob(
 	template.Spec.EphemeralContainers = nil
 	policy := backup.Spec.Expiration
 	now = now.UTC()
-	cutoff := now.Add(-time.Duration(policy.ExpireAfterSeconds) * time.Second)
+	cutoff := now.Add(-policy.ExpireAfter.Duration)
 
 	for _, container := range template.Spec.Containers {
 		if container.Name != fdbv1beta2.MainContainerName {
@@ -70,8 +70,8 @@ func GetBackupExpirationJob(
 			"expire", "-d", backup.Status.BackupDetails.URL,
 			"--expire-before-timestamp", cutoff.Format(backupTimestampLayout),
 		}
-		if policy.RestorableForSeconds != nil {
-			restorableAfter := now.Add(-time.Duration(*policy.RestorableForSeconds) * time.Second)
+		if policy.RestorableFor != nil {
+			restorableAfter := now.Add(-policy.RestorableFor.Duration)
 			container.Args = append(
 				container.Args,
 				"--restorable-after-timestamp",
@@ -96,6 +96,11 @@ func GetBackupExpirationJob(
 		break
 	}
 
+	activeDeadline := policy.GetInterval()
+	if policy.ActiveDeadline != nil {
+		activeDeadline = policy.ActiveDeadline.Duration
+	}
+
 	return &batchv1.Job{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            currentStatus.JobName,
@@ -105,7 +110,7 @@ func GetBackupExpirationJob(
 		},
 		Spec: batchv1.JobSpec{
 			BackoffLimit:          ptr.To(int32(3)),
-			ActiveDeadlineSeconds: ptr.To(int64(3600)),
+			ActiveDeadlineSeconds: ptr.To(int64(activeDeadline.Seconds())),
 			Template:              template,
 		},
 	}, nil

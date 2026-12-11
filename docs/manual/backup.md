@@ -322,12 +322,12 @@ Set `spec.expiration` on a managed `FoundationDBBackup` to expire data automatic
 ```yaml
 spec:
   expiration:
-    expireAfterSeconds: 2592000
-    restorableForSeconds: 604800
-    intervalSeconds: 3600
+    expireAfter: 720h
+    restorableFor: 168h
+    interval: 1h
 ```
 
-`expireAfterSeconds` is required and must be positive. `restorableForSeconds` is optional, positive, and no greater than `expireAfterSeconds`. Use `restorableAfterVersion` instead when an external checkpoint requires an exact database version. The two restore requirements are mutually exclusive. Omitting both uses FoundationDB's default restorability check, which can pass when only a newer snapshot remains and does not protect an older checkpoint. Both durations support up to ten years. `intervalSeconds` defaults to one hour and supports values from one minute to one day. Durations use seconds, as does `snapshotPeriodSeconds`; one day is 86400 seconds.
+`expireAfter` is required and must be at least one second. `restorableFor` is optional, at least one second, and no greater than `expireAfter`. Use `restorableAfterVersion` instead when an external checkpoint requires an exact database version. The two restore requirements are mutually exclusive. Omitting both uses FoundationDB's default restorability check, which can pass when only a newer snapshot remains and does not protect an older checkpoint. Both retention durations support up to ten years. `interval` defaults to `1h` and must be at least `1m`, with no one-day limit. Durations use Go duration strings, such as `30m`, `24h`, or `720h` (30 days).
 
 For each run, the operator subtracts these durations from the current time and passes the resulting cutoffs to `fdbbackup expire` as `--expire-before-timestamp` and, when configured, `--restorable-after-timestamp`. It never passes `--force`. FoundationDB refuses expiration when the remaining snapshots and logs cannot meet the requested restore window. Choose a retention duration that allows room for the snapshot interval and snapshot completion time.
 
@@ -336,7 +336,7 @@ To protect a checkpoint, set `restorableAfterVersion` to the oldest database ver
 ```yaml
 spec:
   expiration:
-    expireAfterSeconds: 2592000
+    expireAfter: 720h
     restorableAfterVersion: 123456789
 ```
 
@@ -358,11 +358,11 @@ kubectl logs job/<status.expiration.jobName>
 
 `Succeeded` means the command completed; FoundationDB may retain files overlapping the cutoff. Expiration runs independently of backup reconciliation: `status.generations.reconciled` does not indicate expiration success. Check `status.expiration.phase` and the Job's command arguments to see what expiration completed.
 
-Jobs have a one-hour deadline and at most three Pod retries. When the operator observes completion, it uses the current policy's interval to schedule the next run. Consecutive failed Jobs double the interval between runs, capped at one day; success resets the backoff. The latest Job remains available for inspection until the next run. Policy changes and manual deletion of a terminal Job do not bypass the recorded schedule. Fix the cause of a failure or adjust the retention policy, then allow the scheduled retry to run.
+Jobs allow at most three Pod retries. When the operator observes completion, it uses the current policy's interval to schedule the next run. Consecutive failed Jobs double the interval between runs, capped at the greater of one day and the configured interval; success resets the backoff. The latest Job remains available for inspection until the next run. Policy changes and manual deletion of a terminal Job do not bypass the recorded schedule. Fix the cause of a failure or adjust the retention policy, then allow the scheduled retry to run.
 
 The operator keeps one Job per backup, deleting the previous Job and waiting for its Pods before starting another. Removing `expiration` prevents new work, lets an active Job finish, then deletes its Job and clears expiration status. Removing the field or increasing retention cannot recover deleted data. Deleting the backup with the `stop` or `cleanup` policy cancels its expiration Job and waits for its Pods to terminate before proceeding.
 
-Active Jobs are polled once per minute by default. Set the operator flag `--backup-expiration-poll-interval` to adjust this frequency, for example `5m` when managing many backups. Idle backups requeue at their recorded next run time.
+The operator watches expiration Jobs for status changes and deletion. Idle backups requeue at their recorded next run time. The interval starts when the operator observes completion, so Job runtime adds to the time between runs. `activeDeadline` limits Job runtime, including retries, and defaults to `interval`; set it explicitly, for example `activeDeadline: 4h`, if large backups need more time.
 
 ## Restoring a Backup
 

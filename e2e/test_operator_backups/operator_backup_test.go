@@ -258,7 +258,11 @@ var _ = Describe("Operator Backup", Label("e2e", "pr", "foundationdb-pr"), func(
 							}
 							spec := backup.GetBackup(ctx).Spec.DeepCopy()
 							spec.Expiration = &fdbv1beta2.BackupExpiration{
-								ExpireAfterSeconds:     int64(time.Since(cutoff.Time).Seconds()),
+								ExpireAfter: ptr.To(
+									metav1.Duration{
+										Duration: time.Since(cutoff.Time).Truncate(time.Second),
+									},
+								),
 								RestorableAfterVersion: ptr.To(int64(protectedVersion)),
 							}
 							backup.UpdateBackupSpecWithSpec(spec)
@@ -291,6 +295,7 @@ var _ = Describe("Operator Backup", Label("e2e", "pr", "foundationdb-pr"), func(
 								HaveField("Start.Version", retainedSnapshot.Start.Version),
 								HaveField("Restorable", true),
 							)))
+							// Restore the protected checkpoint to verify that expiration preserved the test data
 							fdbCluster.ClearRange(ctx, []byte{prefix}, 60)
 							restore = factory.CreateRestoreForCluster(
 								ctx,

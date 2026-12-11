@@ -47,8 +47,8 @@ var _ = Describe("backup expiration", func() {
 		cluster := internal.CreateDefaultCluster()
 		backup = internal.CreateDefaultBackup(cluster)
 		backup.Spec.Expiration = &fdbv1beta2.BackupExpiration{
-			ExpireAfterSeconds:   86400,
-			RestorableForSeconds: ptr.To(int64(3600)),
+			ExpireAfter:   ptr.To(metav1.Duration{Duration: 24 * time.Hour}),
+			RestorableFor: ptr.To(metav1.Duration{Duration: time.Hour}),
 		}
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
 		Expect(k8sClient.Create(ctx, backup)).To(Succeed())
@@ -106,20 +106,20 @@ var _ = Describe("backup expiration", func() {
 		"uses the current inputs when creating a missing Job",
 		func(deleteJob bool) {
 			Expect(updateBackupStatus{}.reconcile(ctx, backupReconciler, backup)).To(BeNil())
-			Expect(
-				expireBackup{}.reconcile(ctx, backupReconciler, backup).curError,
-			).NotTo(HaveOccurred())
 			if deleteJob {
-				Expect(
-					expireBackup{}.reconcile(ctx, backupReconciler, backup).curError,
-				).NotTo(HaveOccurred())
+				Expect(expireBackup{}.reconcile(ctx, backupReconciler, backup)).To(BeNil())
 				job := jobs()[0]
 				Expect(k8sClient.Delete(ctx, &job)).To(Succeed())
+			} else {
+				backup.Status.Expiration = &fdbv1beta2.BackupExpirationStatus{
+					JobName: "scheduled-before-restart", Phase: fdbv1beta2.BackupExpirationPhaseRunning,
+				}
+				Expect(k8sClient.Status().Update(ctx, backup)).To(Succeed())
 			}
 			Expect(jobs()).To(BeEmpty())
 			backup.Spec.ClusterName = "replacement-cluster"
 			backup.Spec.Expiration = &fdbv1beta2.BackupExpiration{
-				ExpireAfterSeconds:     172800,
+				ExpireAfter:            ptr.To(metav1.Duration{Duration: 48 * time.Hour}),
 				RestorableAfterVersion: ptr.To(int64(123456789)),
 			}
 			Expect(k8sClient.Update(ctx, backup)).To(Succeed())
@@ -129,8 +129,8 @@ var _ = Describe("backup expiration", func() {
 			Expect(err).NotTo(HaveOccurred())
 			before := time.Now().UTC().Truncate(time.Second)
 			Expect(
-				expireBackup{}.reconcile(ctx, backupReconciler, backup).curError,
-			).NotTo(HaveOccurred())
+				expireBackup{}.reconcile(ctx, backupReconciler, backup),
+			).To(BeNil())
 			Expect(jobs()).To(HaveLen(1))
 			pod := jobs()[0].Spec.Template
 			args := pod.Spec.Containers[0].Args
@@ -161,7 +161,7 @@ var _ = Describe("backup expiration", func() {
 	It("records success and preserves its schedule after policy changes or Job deletion", func() {
 		reconcile()
 		job := jobs()[0]
-		backup.Spec.Expiration.IntervalSeconds = ptr.To(int64(7200))
+		backup.Spec.Expiration.Interval = ptr.To(metav1.Duration{Duration: 2 * time.Hour})
 		Expect(k8sClient.Update(ctx, backup)).To(Succeed())
 		finish(&job, batchv1.JobComplete)
 		reconcile()
@@ -174,7 +174,7 @@ var _ = Describe("backup expiration", func() {
 		Expect(backup.Status.Generations.Reconciled).To(Equal(backup.Generation))
 		Expect(k8sClient.Delete(ctx, &job)).To(Succeed())
 		backup.Spec.AgentCount = ptr.To(3)
-		backup.Spec.Expiration.IntervalSeconds = ptr.To(int64(60))
+		backup.Spec.Expiration.Interval = ptr.To(metav1.Duration{Duration: time.Minute})
 		Expect(k8sClient.Update(ctx, backup)).To(Succeed())
 		reconcile()
 		Expect(jobs()).To(BeEmpty())
@@ -185,7 +185,7 @@ var _ = Describe("backup expiration", func() {
 	DescribeTable(
 		"keeps expiration timing separate from pending agent updates",
 		func(condition batchv1.JobConditionType, agentsReady, changeGeneration bool, expectedDelay time.Duration) {
-			backup.Spec.Expiration.IntervalSeconds = ptr.To(int64(86400))
+			backup.Spec.Expiration.Interval = ptr.To(metav1.Duration{Duration: 24 * time.Hour})
 			Expect(k8sClient.Update(ctx, backup)).To(Succeed())
 			reconcile()
 			job := jobs()[0]
@@ -208,7 +208,6 @@ var _ = Describe("backup expiration", func() {
 			}
 			reconciler := *backupReconciler
 			reconciler.InSimulation = agentsReady
-			reconciler.BackupExpirationPollInterval = 3 * time.Minute
 
 			before := time.Now()
 			result, err := reconciler.Reconcile(ctx, ctrl.Request{
@@ -263,7 +262,7 @@ var _ = Describe("backup expiration", func() {
 			batchv1.JobConditionType(""),
 			true,
 			true,
-			3*time.Minute,
+			time.Duration(0),
 		),
 		Entry(
 			"ready agents after successful expiration",
@@ -291,7 +290,7 @@ var _ = Describe("backup expiration", func() {
 	DescribeTable(
 		"requeues at the earlier backup maintenance deadline",
 		func(podCleanupDelay, expirationInterval time.Duration) {
-			backup.Spec.Expiration.IntervalSeconds = ptr.To(int64(expirationInterval.Seconds()))
+			backup.Spec.Expiration.Interval = ptr.To(metav1.Duration{Duration: expirationInterval})
 			Expect(k8sClient.Update(ctx, backup)).To(Succeed())
 			reconcile()
 			job := jobs()[0]
@@ -352,7 +351,7 @@ var _ = Describe("backup expiration", func() {
 				currentStatus.NextRunTime.Sub(currentStatus.CompletionTime.Time),
 			).To(Equal(time.Hour * time.Duration(1<<(attempt-1))))
 			Expect(jobs()).To(HaveLen(1))
-			backup.Spec.Expiration.ExpireAfterSeconds++
+			backup.Spec.Expiration.ExpireAfter.Duration += time.Second
 			Expect(k8sClient.Update(ctx, backup)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, &job)).To(Succeed())
 			reconcile()
@@ -386,7 +385,7 @@ var _ = Describe("backup expiration", func() {
 			job.Spec.Template.Spec.Containers[0].Args[4],
 		)
 		Expect(err).NotTo(HaveOccurred())
-		backup.Spec.Expiration.ExpireAfterSeconds *= 2
+		backup.Spec.Expiration.ExpireAfter.Duration *= 2
 		backup.Generation++
 		Expect(k8sClient.Update(ctx, backup)).To(Succeed())
 		reconcile()
@@ -399,6 +398,8 @@ var _ = Describe("backup expiration", func() {
 		Expect(jobs()[0].Name).To(Equal(job.Name))
 		backup.Status.Expiration.NextRunTime = ptr.To(metav1.NewTime(time.Now().Add(-time.Minute)))
 		Expect(k8sClient.Status().Update(ctx, backup)).To(Succeed())
+		reconcile()
+		Expect(jobs()).To(BeEmpty())
 		reconcile()
 		Expect(jobs()).To(HaveLen(1))
 		Expect(jobs()[0].Name).NotTo(Equal(job.Name))
@@ -439,10 +440,7 @@ var _ = Describe("backup expiration", func() {
 		}
 		adminClient.MockError(errors.New("unexpected admin call"))
 		before := time.Now().Truncate(time.Second)
-		req := expireBackup{}.reconcile(ctx, backupReconciler, backup)
-		Expect(req.curError).NotTo(HaveOccurred())
-		req = expireBackup{}.reconcile(ctx, backupReconciler, backup)
-		Expect(req.curError).NotTo(HaveOccurred())
+		Expect(expireBackup{}.reconcile(ctx, backupReconciler, backup)).To(BeNil())
 		args := jobs()[0].Spec.Template.Spec.Containers[0].Args
 		Expect(args).To(ContainElement("blobstore://backup"))
 		cutoff, err := time.Parse("2006/01/02.15:04:05-0700", args[4])
@@ -474,13 +472,13 @@ var _ = Describe("backup expiration", func() {
 	)
 
 	It("keeps an existing Job unchanged across restarts and configuration changes", func() {
-		backup.Spec.Expiration.RestorableForSeconds = nil
+		backup.Spec.Expiration.RestorableFor = nil
 		backup.Spec.Expiration.RestorableAfterVersion = ptr.To(int64(123456789))
 		Expect(k8sClient.Update(ctx, backup)).To(Succeed())
 		reconcile()
 		job := jobs()[0]
 		*backup.Spec.Expiration.RestorableAfterVersion = 987654321
-		backup.Spec.Expiration.ExpireAfterSeconds *= 2
+		backup.Spec.Expiration.ExpireAfter.Duration *= 2
 		backup.Spec.ClusterName = "replacement-cluster"
 		Expect(k8sClient.Update(ctx, backup)).To(Succeed())
 		backup.Status.BackupDetails.URL = "blobstore://replacement-backup"
@@ -488,22 +486,28 @@ var _ = Describe("backup expiration", func() {
 		_, err := reloadBackup(backup)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(
-			expireBackup{}.reconcile(ctx, backupReconciler, backup).curError,
-		).NotTo(HaveOccurred())
+			expireBackup{}.reconcile(ctx, backupReconciler, backup),
+		).To(BeNil())
 		Expect(jobs()).To(HaveLen(1))
 		Expect(jobs()[0].UID).To(Equal(job.UID))
 		Expect(jobs()[0].Spec).To(Equal(job.Spec))
 	})
 
-	It("uses the configured polling interval", func() {
-		reconciler := *backupReconciler
-		reconciler.BackupExpirationPollInterval = 3 * time.Minute
-		req := expireBackup{}.reconcile(ctx, &reconciler, backup)
-		Expect(req.delay).To(Equal(3 * time.Minute))
+	It("creates the Job immediately after persisting its name and waits for Job events", func() {
+		Expect(updateBackupStatus{}.reconcile(ctx, backupReconciler, backup)).To(BeNil())
+		Expect(expireBackup{}.reconcile(ctx, backupReconciler, backup)).To(BeNil())
+		Expect(jobs()).To(HaveLen(1))
+		Expect(jobs()[0].Name).To(HavePrefix(backup.Name + "-expire-"))
+		_, err := reloadBackup(backup)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(backup.Status.Expiration.JobName).To(Equal(jobs()[0].Name))
+		Expect(expireBackup{}.reconcile(ctx, backupReconciler, backup)).To(BeNil())
 	})
 
 	It("caps repeated failures at a daily retry", func() {
-		Expect(backupExpirationNextRunDelay(time.Hour, 32)).To(Equal(24 * time.Hour))
+		Expect(backupExpirationNextRunDelay(time.Minute, 32)).To(Equal(24 * time.Hour))
+		Expect(backupExpirationNextRunDelay(48*time.Hour, 0)).To(Equal(48 * time.Hour))
+		Expect(backupExpirationNextRunDelay(48*time.Hour, 32)).To(Equal(48 * time.Hour))
 	})
 
 	DescribeTable(
@@ -551,7 +555,6 @@ var _ = Describe("backup expiration", func() {
 			}
 			Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
 			reconciler := *backupReconciler
-			reconciler.BackupExpirationPollInterval = 3 * time.Minute
 			adminClient.MockError(errors.New("cleanup reached admin client"))
 
 			request := ctrl.Request{
@@ -592,9 +595,10 @@ var _ = Describe("backup expiration", func() {
 	)
 
 	It("does not create an unstarted request after expiration is removed", func() {
-		Expect(updateBackupStatus{}.reconcile(ctx, backupReconciler, backup)).To(BeNil())
-		req := expireBackup{}.reconcile(ctx, backupReconciler, backup)
-		Expect(req.curError).NotTo(HaveOccurred())
+		backup.Status.Expiration = &fdbv1beta2.BackupExpirationStatus{
+			JobName: "scheduled-before-restart", Phase: fdbv1beta2.BackupExpirationPhaseRunning,
+		}
+		Expect(k8sClient.Status().Update(ctx, backup)).To(Succeed())
 		backup.Spec.Expiration = nil
 		Expect(k8sClient.Update(ctx, backup)).To(Succeed())
 		reconcile()

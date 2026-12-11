@@ -170,33 +170,39 @@ type FoundationDBBackupSpec struct {
 }
 
 // BackupExpiration configures recurring backup retention
-// +kubebuilder:validation:XValidation:rule="!has(self.restorableForSeconds) || self.restorableForSeconds <= self.expireAfterSeconds",message="restorableForSeconds must not exceed expireAfterSeconds"
-// +kubebuilder:validation:XValidation:rule="!has(self.restorableForSeconds) || !has(self.restorableAfterVersion)",message="restorableForSeconds and restorableAfterVersion are mutually exclusive"
+// +kubebuilder:validation:XValidation:rule="!has(self.restorableFor) || duration(self.restorableFor) <= duration(self.expireAfter)",message="expiration.restorableFor must not exceed expiration.expireAfter"
+// +kubebuilder:validation:XValidation:rule="!has(self.restorableFor) || !has(self.restorableAfterVersion)",message="expiration.restorableFor and expiration.restorableAfterVersion are mutually exclusive"
 type BackupExpiration struct {
-	// ExpireAfterSeconds expires data older than this duration, measured when each Job is created.
+	// ExpireAfter expires data older than this duration, measured when each Job is created.
 	// The source cluster must be available to convert timestamps to FDB versions
-	// +kubebuilder:validation:Minimum=1
-	// +kubebuilder:validation:Maximum=315360000
-	ExpireAfterSeconds int64 `json:"expireAfterSeconds"`
-	// RestorableForSeconds requires restorability from this many seconds ago onward.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1s') && duration(self) <= duration('87600h')",message="expiration.expireAfter must be between 1s and 87600h"
+	ExpireAfter *metav1.Duration `json:"expireAfter"`
+	// RestorableFor requires restorability from this duration ago onward.
 	// Mutually exclusive with RestorableAfterVersion
-	// +kubebuilder:validation:Minimum=1
-	// +kubebuilder:validation:Maximum=315360000
-	RestorableForSeconds *int64 `json:"restorableForSeconds,omitempty"`
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1s') && duration(self) <= duration('87600h')",message="expiration.restorableFor must be between 1s and 87600h"
+	RestorableFor *metav1.Duration `json:"restorableFor,omitempty"`
 	// RestorableAfterVersion is the oldest database version that must remain restorable after expiration.
-	// Mutually exclusive with RestorableForSeconds
+	// Mutually exclusive with RestorableFor
 	// +kubebuilder:validation:Minimum=1
 	RestorableAfterVersion *int64 `json:"restorableAfterVersion,omitempty"`
-	// IntervalSeconds is the delay between successful expiration Jobs, defaulting to one hour.
-	// Failed Jobs use exponential backoff up to one day
-	// +kubebuilder:validation:Minimum=60
-	// +kubebuilder:validation:Maximum=86400
-	IntervalSeconds *int64 `json:"intervalSeconds,omitempty"`
+	// Interval is the delay after the operator observes a successful Job before scheduling the next one.
+	// Defaults to one hour and must be at least one minute. Failed Jobs use exponential backoff,
+	// capped at the greater of one day and this interval, starting when failure is observed
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1m')",message="expiration.interval must be at least 1m"
+	Interval *metav1.Duration `json:"interval,omitempty"`
+	// ActiveDeadline limits how long an expiration Job may run, including retries.
+	// Defaults to Interval and must be at least one second
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1s')",message="expiration.activeDeadline must be at least 1s"
+	ActiveDeadline *metav1.Duration `json:"activeDeadline,omitempty"`
 }
 
-// Interval returns the configured expiration interval or one hour
-func (expiration BackupExpiration) Interval() time.Duration {
-	return time.Duration(ptr.Deref(expiration.IntervalSeconds, 3600)) * time.Second
+// GetInterval returns the configured expiration interval or one hour
+func (expiration BackupExpiration) GetInterval() time.Duration {
+	if expiration.Interval == nil {
+		return time.Hour
+	}
+	return expiration.Interval.Duration
 }
 
 // BackupExpirationPhase describes the execution state of an expiration Job
@@ -340,8 +346,8 @@ type BackupGenerationStatus struct {
 	NeedsBackupReconfiguration int64 `json:"needsBackupModification,omitempty"`
 }
 
-// NeedsPendingWork reports whether any backup reconciliation step is pending
-func (status BackupGenerationStatus) NeedsPendingWork() bool {
+// NeedsReconciliation reports whether any backup reconciliation step is pending
+func (status BackupGenerationStatus) NeedsReconciliation() bool {
 	return status.NeedsBackupAgentUpdate != 0 ||
 		status.NeedsBackupStart != 0 ||
 		status.NeedsBackupStop != 0 ||
@@ -655,31 +661,30 @@ func (backup *FoundationDBBackup) Validate(allowedPodModifications *AllowedPodMo
 		if policy.RestorableAfterVersion != nil && *policy.RestorableAfterVersion < 1 {
 			validations = append(validations, "expiration.restorableAfterVersion must be positive")
 		}
-		if policy.RestorableAfterVersion != nil && policy.RestorableForSeconds != nil {
+		if policy.RestorableAfterVersion != nil && policy.RestorableFor != nil {
 			validations = append(
 				validations,
-				"expiration.restorableForSeconds and restorableAfterVersion are mutually exclusive",
+				"expiration.restorableFor and expiration.restorableAfterVersion are mutually exclusive",
 			)
 		}
-		if policy.ExpireAfterSeconds < 1 || policy.ExpireAfterSeconds > 315360000 {
+		if policy.ExpireAfter == nil || policy.ExpireAfter.Duration < time.Second ||
+			policy.ExpireAfter.Duration > 87600*time.Hour {
 			validations = append(
 				validations,
-				"expiration.expireAfterSeconds must be between 1 and 315360000",
+				"expiration.expireAfter must be between 1s and 87600h",
 			)
 		}
-		if policy.RestorableForSeconds != nil &&
-			(*policy.RestorableForSeconds < 1 || *policy.RestorableForSeconds > policy.ExpireAfterSeconds) {
-			validations = append(
-				validations,
-				"expiration.restorableForSeconds must be positive and not exceed expireAfterSeconds",
-			)
+		if policy.RestorableFor != nil && (policy.RestorableFor.Duration < time.Second ||
+			policy.RestorableFor.Duration > 87600*time.Hour ||
+			(policy.ExpireAfter != nil && policy.RestorableFor.Duration > policy.ExpireAfter.Duration)) {
+			validations = append(validations,
+				"expiration.restorableFor must be positive and not exceed expiration.expireAfter")
 		}
-		if policy.IntervalSeconds != nil &&
-			(*policy.IntervalSeconds < 60 || *policy.IntervalSeconds > 86400) {
-			validations = append(
-				validations,
-				"expiration.intervalSeconds must be between 60 and 86400",
-			)
+		if policy.Interval != nil && policy.Interval.Duration < time.Minute {
+			validations = append(validations, "expiration.interval must be at least 1m")
+		}
+		if policy.ActiveDeadline != nil && policy.ActiveDeadline.Duration < time.Second {
+			validations = append(validations, "expiration.activeDeadline must be at least 1s")
 		}
 		if backup.GetBackupType() == BackupTypeUnmanaged {
 			validations = append(validations, "expiration is not supported for unmanaged backups")

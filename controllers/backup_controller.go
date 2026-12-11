@@ -30,12 +30,14 @@ import (
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/fdbadminclient"
 	"github.com/go-logr/logr"
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -56,8 +58,6 @@ type FoundationDBBackupReconciler struct {
 	AllowedPodModifications *fdbv1beta2.AllowedPodModifications
 	// MinimumAgeForTerminalPodDeletion defines the minimum age of a terminal pod before it will be deleted.
 	MinimumAgeForTerminalPodDeletion time.Duration
-	// BackupExpirationPollInterval controls how often active expiration Jobs are observed
-	BackupExpirationPollInterval time.Duration
 }
 
 // +kubebuilder:rbac:groups=apps.foundationdb.org,resources=foundationdbbackups,verbs=get;list;watch;create;update;patch;delete
@@ -74,6 +74,7 @@ var backupSubReconcilers = []backupSubReconciler{
 	toggleBackupPaused{},
 	modifyBackup{},
 	updateBackupStatus{},
+	expireBackup{},
 }
 
 // Reconcile runs the reconciliation logic.
@@ -128,6 +129,7 @@ func (r *FoundationDBBackupReconciler) Reconcile(
 		return ctrl.Result{}, fmt.Errorf("FoundationDBBackup is not valid: %w", err)
 	}
 
+	var expirationRequeueDuration time.Duration
 	var delayedRequeueDuration time.Duration
 	var delayedRequeue bool
 
@@ -137,6 +139,11 @@ func (r *FoundationDBBackupReconciler) Reconcile(
 			continue
 		}
 
+		if _, expiration := subReconciler.(expireBackup); expiration && req.delayedRequeue {
+			// Expiration schedules must not delay retries for unfinished backup work
+			expirationRequeueDuration = req.delay
+			continue
+		}
 		if req.delayedRequeue {
 			backupLog.Info("Delaying requeue for sub-reconciler",
 				"reconciler", fmt.Sprintf("%T", subReconciler),
@@ -155,7 +162,7 @@ func (r *FoundationDBBackupReconciler) Reconcile(
 	}
 
 	if backup.Status.Generations.Reconciled != originalGeneration ||
-		backup.Status.Generations.NeedsPendingWork() || delayedRequeue {
+		backup.Status.Generations.NeedsReconciliation() || delayedRequeue {
 		backupLog.Info("Backup was not fully reconciled by reconciliation process",
 			"status",
 			backup.Status.Generations,
@@ -173,13 +180,9 @@ func (r *FoundationDBBackupReconciler) Reconcile(
 		backupLog.Info("Reconciliation complete")
 	}
 
-	if req := (expireBackup{}).reconcile(ctx, r, backup); req != nil {
-		if !req.delayedRequeue {
-			return processRequeue(req, expireBackup{}, backup, r.Recorder, backupLog)
-		}
-		if delayedRequeueDuration == 0 || req.delay < delayedRequeueDuration {
-			delayedRequeueDuration = req.delay
-		}
+	if expirationRequeueDuration > 0 &&
+		(delayedRequeueDuration == 0 || expirationRequeueDuration < delayedRequeueDuration) {
+		delayedRequeueDuration = expirationRequeueDuration
 	}
 
 	return ctrl.Result{RequeueAfter: delayedRequeueDuration}, nil
@@ -229,22 +232,18 @@ func (r *FoundationDBBackupReconciler) SetupWithManager(
 		return err
 	}
 
+	backupPredicate := builder.WithPredicates(predicate.And(
+		labelSelectorPredicate,
+		predicate.Or(
+			predicate.GenerationChangedPredicate{},
+			predicate.AnnotationChangedPredicate{},
+		),
+	))
 	return ctrl.NewControllerManagedBy(mgr).
-		WithOptions(controller.Options{
-			MaxConcurrentReconciles: maxConcurrentReconciles},
-		).
-		For(&fdbv1beta2.FoundationDBBackup{}).
-		Owns(&appsv1.Deployment{}).
-		// Only react on generation changes or annotation changes and only watch
-		// resources with the provided label selector.
-		WithEventFilter(
-			predicate.And(
-				labelSelectorPredicate,
-				predicate.Or(
-					predicate.GenerationChangedPredicate{},
-					predicate.AnnotationChangedPredicate{},
-				),
-			)).
+		WithOptions(controller.Options{MaxConcurrentReconciles: maxConcurrentReconciles}).
+		For(&fdbv1beta2.FoundationDBBackup{}, backupPredicate).
+		Owns(&appsv1.Deployment{}, backupPredicate).
+		Owns(&batchv1.Job{}, builder.WithPredicates(labelSelectorPredicate)).
 		Complete(r)
 }
 

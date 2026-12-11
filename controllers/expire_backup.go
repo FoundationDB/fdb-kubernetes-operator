@@ -22,8 +22,8 @@ package controllers
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
+	"strings"
 	"time"
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
@@ -32,6 +32,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -59,35 +60,30 @@ func (s expireBackup) reconcile(
 		}
 		return nil
 	}
-	// Deletion of a terminal Job must not bypass the persisted schedule
 	if req := requeueUntilBackupExpiration(backup.Status.Expiration); req != nil {
 		return req
 	}
 
-	pending := &requeue{
-		delay:          r.backupExpirationPollInterval(),
-		delayedRequeue: true,
-		message:        "waiting for backup expiration",
-	}
 	if backup.Status.BackupDetails == nil || backup.Status.BackupDetails.URL == "" {
-		pending.message = "waiting for backup destination before expiration"
-		return pending
+		return &requeue{
+			delay: 5 * time.Second, delayedRequeue: true,
+			message: "waiting for backup destination before expiration",
+		}
 	}
 	currentStatus := backup.Status.Expiration
 	if currentStatus == nil || currentStatus.Phase != fdbv1beta2.BackupExpirationPhaseRunning {
 		if err = r.scheduleBackupExpiration(ctx, backup); err != nil {
 			return &requeue{curError: err}
 		}
-		return pending
 	}
-	job, err = internal.GetBackupExpirationJob(backup, time.Now())
+	job, err = internal.BuildBackupExpirationJob(backup, time.Now())
 	if err != nil {
 		return &requeue{curError: err}
 	}
 	if err = r.Create(ctx, job); err != nil {
 		return &requeue{curError: err}
 	}
-	return pending
+	return nil
 }
 
 func (r *FoundationDBBackupReconciler) reconcileBackupExpirationJob(
@@ -98,13 +94,8 @@ func (r *FoundationDBBackupReconciler) reconcileBackupExpirationJob(
 	if err := r.updateBackupExpirationStatus(ctx, backup, job); err != nil {
 		return &requeue{curError: err}
 	}
-	pending := &requeue{
-		delay:          r.backupExpirationPollInterval(),
-		delayedRequeue: true,
-		message:        "waiting for backup expiration",
-	}
 	if backup.Status.Expiration.Phase == fdbv1beta2.BackupExpirationPhaseRunning {
-		return pending
+		return nil
 	}
 	if backup.Spec.Expiration != nil {
 		if req := requeueUntilBackupExpiration(backup.Status.Expiration); req != nil {
@@ -115,7 +106,7 @@ func (r *FoundationDBBackupReconciler) reconcileBackupExpirationJob(
 	if err := r.deleteBackupExpirationJob(ctx, job); err != nil {
 		return &requeue{curError: err}
 	}
-	return pending
+	return nil
 }
 
 func requeueUntilBackupExpiration(currentStatus *fdbv1beta2.BackupExpirationStatus) *requeue {
@@ -133,27 +124,21 @@ func requeueUntilBackupExpiration(currentStatus *fdbv1beta2.BackupExpirationStat
 	}
 }
 
-func (r *FoundationDBBackupReconciler) backupExpirationPollInterval() time.Duration {
-	if r.BackupExpirationPollInterval <= 0 {
-		return time.Minute
-	}
-	return r.BackupExpirationPollInterval
-}
-
 // scheduleBackupExpiration records the Job name before creation so restarts cannot create duplicate Jobs
 func (r *FoundationDBBackupReconciler) scheduleBackupExpiration(
 	ctx context.Context,
 	backup *fdbv1beta2.FoundationDBBackup,
 ) error {
-	hash := sha256.Sum256(
-		[]byte(string(backup.UID) + "/" + time.Now().UTC().Format(time.RFC3339Nano)),
-	)
 	failureCount := 0
 	if backup.Status.Expiration != nil {
 		failureCount = backup.Status.Expiration.FailureCount
 	}
 	backup.Status.Expiration = &fdbv1beta2.BackupExpirationStatus{
-		JobName:      fmt.Sprintf("fdbbackup-expire-%x", hash[:16]),
+		JobName: fmt.Sprintf(
+			"%s-expire-%d",
+			strings.TrimRight(backup.Name[:min(len(backup.Name), 35)], ".-"),
+			time.Now().UnixNano(),
+		),
 		Phase:        fdbv1beta2.BackupExpirationPhaseRunning,
 		FailureCount: failureCount,
 	}
@@ -174,24 +159,22 @@ func (r *FoundationDBBackupReconciler) updateBackupExpirationStatus(
 	backup.Status.Expiration.CompletionTime = nil
 	backup.Status.Expiration.NextRunTime = nil
 	if phase != fdbv1beta2.BackupExpirationPhaseRunning {
-		now := metav1.Now()
-		backup.Status.Expiration.CompletionTime = &now
+		backup.Status.Expiration.CompletionTime = ptr.To(metav1.Now())
 		if phase == fdbv1beta2.BackupExpirationPhaseFailed {
+			// Even the minimum interval reaches the daily backoff cap within 12 failures; saturation prevents overflow
 			backup.Status.Expiration.FailureCount = min(backup.Status.Expiration.FailureCount+1, 32)
 		} else {
 			backup.Status.Expiration.FailureCount = 0
 		}
 		if backup.Spec.Expiration != nil {
-			nextRun := metav1.NewTime(now.Add(backupExpirationNextRunDelay(
-				backup.Spec.Expiration.Interval(), backup.Status.Expiration.FailureCount,
-			)))
+			nextRun := metav1.NewTime(
+				backup.Status.Expiration.CompletionTime.Add(backupExpirationNextRunDelay(
+					backup.Spec.Expiration.GetInterval(), backup.Status.Expiration.FailureCount,
+				)),
+			)
 			backup.Status.Expiration.NextRunTime = &nextRun
 		}
-	}
-	if err := r.updateOrApply(ctx, backup); err != nil {
-		return err
-	}
-	if phase != fdbv1beta2.BackupExpirationPhaseRunning {
+
 		eventType := corev1.EventTypeNormal
 		if phase == fdbv1beta2.BackupExpirationPhaseFailed {
 			eventType = corev1.EventTypeWarning
@@ -203,14 +186,15 @@ func (r *FoundationDBBackupReconciler) updateBackupExpirationStatus(
 			"Expiration Job "+job.Name+": "+string(phase),
 		)
 	}
-	return nil
+	return r.updateOrApply(ctx, backup)
 }
 
 func backupExpirationNextRunDelay(interval time.Duration, failureCount int) time.Duration {
-	for failures := 1; failures < failureCount && interval < 24*time.Hour; failures++ {
-		interval *= 2
+	maxDelay := max(interval, 24*time.Hour)
+	for failures := 1; failures < failureCount && interval < maxDelay; failures++ {
+		interval = min(interval*2, maxDelay)
 	}
-	return min(interval, 24*time.Hour)
+	return interval
 }
 
 // deleteBackupExpirationJob starts foreground deletion; callers must wait for the Job to disappear

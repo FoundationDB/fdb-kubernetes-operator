@@ -2,23 +2,31 @@
 
 package v1beta2
 
+import (
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
 // BackupExpirationApplyConfiguration represents a declarative configuration of the BackupExpiration type for use
 // with apply.
 //
 // BackupExpiration configures recurring backup retention
 type BackupExpirationApplyConfiguration struct {
-	// ExpireAfterSeconds expires data older than this duration, measured when each Job is created.
+	// ExpireAfter expires data older than this duration, measured when each Job is created.
 	// The source cluster must be available to convert timestamps to FDB versions
-	ExpireAfterSeconds *int64 `json:"expireAfterSeconds,omitempty"`
-	// RestorableForSeconds requires restorability from this many seconds ago onward.
+	ExpireAfter *v1.Duration `json:"expireAfter,omitempty"`
+	// RestorableFor requires restorability from this duration ago onward.
 	// Mutually exclusive with RestorableAfterVersion
-	RestorableForSeconds *int64 `json:"restorableForSeconds,omitempty"`
+	RestorableFor *v1.Duration `json:"restorableFor,omitempty"`
 	// RestorableAfterVersion is the oldest database version that must remain restorable after expiration.
-	// Mutually exclusive with RestorableForSeconds
+	// Mutually exclusive with RestorableFor
 	RestorableAfterVersion *int64 `json:"restorableAfterVersion,omitempty"`
-	// IntervalSeconds is the delay between successful expiration Jobs, defaulting to one hour.
-	// Failed Jobs use exponential backoff up to one day
-	IntervalSeconds *int64 `json:"intervalSeconds,omitempty"`
+	// Interval is the delay after the operator observes a successful Job before scheduling the next one.
+	// Defaults to one hour and must be at least one minute. Failed Jobs use exponential backoff,
+	// capped at the greater of one day and this interval, starting when failure is observed
+	Interval *v1.Duration `json:"interval,omitempty"`
+	// ActiveDeadline limits how long an expiration Job may run, including retries.
+	// Defaults to Interval and must be at least one second
+	ActiveDeadline *v1.Duration `json:"activeDeadline,omitempty"`
 }
 
 // BackupExpirationApplyConfiguration constructs a declarative configuration of the BackupExpiration type for use with
@@ -27,19 +35,19 @@ func BackupExpiration() *BackupExpirationApplyConfiguration {
 	return &BackupExpirationApplyConfiguration{}
 }
 
-// WithExpireAfterSeconds sets the ExpireAfterSeconds field in the declarative configuration to the given value
+// WithExpireAfter sets the ExpireAfter field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
-// If called multiple times, the ExpireAfterSeconds field is set to the value of the last call.
-func (b *BackupExpirationApplyConfiguration) WithExpireAfterSeconds(value int64) *BackupExpirationApplyConfiguration {
-	b.ExpireAfterSeconds = &value
+// If called multiple times, the ExpireAfter field is set to the value of the last call.
+func (b *BackupExpirationApplyConfiguration) WithExpireAfter(value v1.Duration) *BackupExpirationApplyConfiguration {
+	b.ExpireAfter = &value
 	return b
 }
 
-// WithRestorableForSeconds sets the RestorableForSeconds field in the declarative configuration to the given value
+// WithRestorableFor sets the RestorableFor field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
-// If called multiple times, the RestorableForSeconds field is set to the value of the last call.
-func (b *BackupExpirationApplyConfiguration) WithRestorableForSeconds(value int64) *BackupExpirationApplyConfiguration {
-	b.RestorableForSeconds = &value
+// If called multiple times, the RestorableFor field is set to the value of the last call.
+func (b *BackupExpirationApplyConfiguration) WithRestorableFor(value v1.Duration) *BackupExpirationApplyConfiguration {
+	b.RestorableFor = &value
 	return b
 }
 
@@ -51,10 +59,18 @@ func (b *BackupExpirationApplyConfiguration) WithRestorableAfterVersion(value in
 	return b
 }
 
-// WithIntervalSeconds sets the IntervalSeconds field in the declarative configuration to the given value
+// WithInterval sets the Interval field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
-// If called multiple times, the IntervalSeconds field is set to the value of the last call.
-func (b *BackupExpirationApplyConfiguration) WithIntervalSeconds(value int64) *BackupExpirationApplyConfiguration {
-	b.IntervalSeconds = &value
+// If called multiple times, the Interval field is set to the value of the last call.
+func (b *BackupExpirationApplyConfiguration) WithInterval(value v1.Duration) *BackupExpirationApplyConfiguration {
+	b.Interval = &value
+	return b
+}
+
+// WithActiveDeadline sets the ActiveDeadline field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the ActiveDeadline field is set to the value of the last call.
+func (b *BackupExpirationApplyConfiguration) WithActiveDeadline(value v1.Duration) *BackupExpirationApplyConfiguration {
+	b.ActiveDeadline = &value
 	return b
 }

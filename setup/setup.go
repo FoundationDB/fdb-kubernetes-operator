@@ -46,6 +46,7 @@ import (
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/internal"
 	"gopkg.in/natefinch/lumberjack.v2"
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -130,7 +131,6 @@ type Options struct {
 	MinimumUptimeForCoordinatorChangeWithUndesiredProcess time.Duration
 	MinimumUptimeForConfigurationChanges                  time.Duration
 	MinimumAgeForTerminalPodDeletion                      time.Duration
-	BackupExpirationPollInterval                          time.Duration
 	// AllowedAdditionalVolumeSources defines the allowed corev1.VolumeSources a user can define in the user provided
 	// corev1.PodSpec.
 	AllowedAdditionalVolumeSources []string
@@ -385,12 +385,6 @@ func (o *Options) BindFlags(fs *pflag.FlagSet) {
 		"the minimum uptime for the cluster before configuration changes are allowed.",
 	)
 	fs.DurationVar(
-		&o.BackupExpirationPollInterval,
-		"backup-expiration-poll-interval",
-		time.Minute,
-		"Interval for observing active backup expiration Jobs. Non-positive values use one minute.",
-	)
-	fs.DurationVar(
 		&o.MinimumAgeForTerminalPodDeletion,
 		"minimum-age-for-terminal-pod-deletion",
 		30*time.Second,
@@ -622,7 +616,6 @@ func StartManager(
 		backupReconciler.ServerSideApply = operatorOpts.ServerSideApply
 		backupReconciler.AllowedPodModifications = allowedPodModifications
 		backupReconciler.MinimumAgeForTerminalPodDeletion = operatorOpts.MinimumAgeForTerminalPodDeletion
-		backupReconciler.BackupExpirationPollInterval = operatorOpts.BackupExpirationPollInterval
 
 		if err := backupReconciler.SetupWithManager(
 			mgr,
@@ -677,7 +670,7 @@ func newRESTMapper(config *rest.Config, httpClient *http.Client) (meta.RESTMappe
 
 	// Known resource mappings must not depend on API discovery during setup or metrics collection
 	mapper := meta.NewDefaultRESTMapper([]schema.GroupVersion{
-		corev1.SchemeGroupVersion, appsv1.SchemeGroupVersion, fdbv1beta2.GroupVersion,
+		corev1.SchemeGroupVersion, appsv1.SchemeGroupVersion, batchv1.SchemeGroupVersion, fdbv1beta2.GroupVersion,
 	})
 	for _, kind := range []schema.GroupVersionKind{
 		corev1.SchemeGroupVersion.WithKind("Pod"),
@@ -685,6 +678,7 @@ func newRESTMapper(config *rest.Config, httpClient *http.Client) (meta.RESTMappe
 		corev1.SchemeGroupVersion.WithKind("ConfigMap"),
 		corev1.SchemeGroupVersion.WithKind("Service"),
 		appsv1.SchemeGroupVersion.WithKind("Deployment"),
+		batchv1.SchemeGroupVersion.WithKind("Job"),
 		fdbv1beta2.GroupVersion.WithKind("FoundationDBCluster"),
 		fdbv1beta2.GroupVersion.WithKind("FoundationDBBackup"),
 		fdbv1beta2.GroupVersion.WithKind("FoundationDBRestore"),

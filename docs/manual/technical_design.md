@@ -362,8 +362,9 @@ The backup reconciler runs the following subreconcilers:
 1. ToggleBackupPaused
 1. ModifyBackup
 1. UpdateBackupStatus (again)
+1. ExpireBackup
 
-After these steps, the controller runs `ExpireBackup` and requeues at the earlier of the backup retry and expiration deadlines. Expiration progress is tracked separately from backup generation reconciliation.
+The controller requeues at the earlier of the backup retry and expiration deadlines. Expiration progress is tracked separately from backup generation reconciliation.
 
 ### UpdateBackupStatus
 
