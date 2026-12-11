@@ -130,7 +130,7 @@ func NewMockClientWithHooksAndIndexes(
 
 		nodeName := fmt.Sprintf("%s-node", pod.Name)
 		node := corev1.Node{
-			ObjectMeta: metav1.ObjectMeta{Name: nodeName},
+			Name: nodeName,
 		}
 		err := client.Get(ctx, ctrlClient.ObjectKey{Name: nodeName}, &node)
 		if pod.Spec.NodeName == "" { // Do not override user-set NodeName so that we can simulate multiple pods on a single node
@@ -435,10 +435,8 @@ func buildEvent(
 	objectMeta, _ := meta.Accessor(object)
 
 	return &corev1.Event{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: objectMeta.GetNamespace(),
-			Name:      fmt.Sprintf("%s-%v", eventType, uuid.NewUUID()),
-		},
+		Namespace: objectMeta.GetNamespace(),
+		Name:      fmt.Sprintf("%s-%v", eventType, uuid.NewUUID()),
 		InvolvedObject: corev1.ObjectReference{
 			Namespace: objectMeta.GetNamespace(),
 			Name:      objectMeta.GetName(),

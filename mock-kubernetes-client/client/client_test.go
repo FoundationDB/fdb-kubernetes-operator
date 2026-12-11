@@ -45,12 +45,10 @@ import (
 
 func createDummyPod() *corev1.Pod {
 	return &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: "default",
-			Name:      "pod1",
-			Labels: map[string]string{
-				"app": "app1",
-			},
+		Namespace: "default",
+		Name:      "pod1",
+		Labels: map[string]string{
+			"app": "app1",
 		},
 		Spec: corev1.PodSpec{
 			Containers: []corev1.Container{
@@ -177,10 +175,8 @@ var _ = Describe("[mock client]", func() {
 	When("creating a service", func() {
 		It("should create the service", func() {
 			service := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "default",
-					Name:      "service1",
-				},
+				Namespace: "default",
+				Name:      "service1",
 			}
 			err := mockClient.Create(context.TODO(), service)
 			Expect(err).NotTo(HaveOccurred())
@@ -188,10 +184,8 @@ var _ = Describe("[mock client]", func() {
 			Expect(service.Spec.ClusterIP).To(Equal("192.168.0.1"))
 
 			service = &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "default",
-					Name:      "service2",
-				},
+				Namespace: "default",
+				Name:      "service2",
 				Spec: corev1.ServiceSpec{
 					ClusterIP: "None",
 				},
@@ -560,10 +554,8 @@ var _ = Describe("[mock client]", func() {
 
 					for i := range expectedReplicas {
 						err := client.Create(ctx, &corev1.Pod{
-							ObjectMeta: metav1.ObjectMeta{
-								Namespace: replicaSet.Namespace,
-								Name:      fmt.Sprintf("%s-%d", replicaSet.Name, i),
-							},
+							Namespace: replicaSet.Namespace,
+							Name:      fmt.Sprintf("%s-%d", replicaSet.Name, i),
 						})
 						_ = err
 					}
@@ -577,9 +569,7 @@ var _ = Describe("[mock client]", func() {
 			)
 
 			Expect(mockClient.Create(context.TODO(), &appsv1.ReplicaSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "unicorn",
-				},
+				Name: "unicorn",
 				Spec: appsv1.ReplicaSetSpec{
 					Replicas: new(expectedPods),
 				},
@@ -618,10 +608,8 @@ var _ = Describe("[mock client]", func() {
 
 				for i := range expectedReplicas {
 					err := client.Create(ctx, &corev1.Pod{
-						ObjectMeta: metav1.ObjectMeta{
-							Namespace: replicaSet.Namespace,
-							Name:      fmt.Sprintf("%s-%d", replicaSet.Name, i),
-						},
+						Namespace: replicaSet.Namespace,
+						Name:      fmt.Sprintf("%s-%d", replicaSet.Name, i),
 					})
 					_ = err
 				}
@@ -645,10 +633,8 @@ var _ = Describe("[mock client]", func() {
 				expectedReplicas := ptr.Deref(replicaSet.Spec.Replicas, 1)
 				for i := int32(len(podList.Items)); i < expectedReplicas; i++ {
 					err := client.Create(ctx, &corev1.Pod{
-						ObjectMeta: metav1.ObjectMeta{
-							Namespace: replicaSet.Namespace,
-							Name:      fmt.Sprintf("%s-%d", replicaSet.Name, i),
-						},
+						Namespace: replicaSet.Namespace,
+						Name:      fmt.Sprintf("%s-%d", replicaSet.Name, i),
 					})
 					_ = err
 				}
@@ -671,9 +657,7 @@ var _ = Describe("[mock client]", func() {
 			)
 
 			replicaSet := &appsv1.ReplicaSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "unicorn",
-				},
+				Name: "unicorn",
 				Spec: appsv1.ReplicaSetSpec{
 					Replicas: new(expectedPods),
 				},

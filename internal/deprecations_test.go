@@ -26,7 +26,6 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("[internal] deprecations", func() {
@@ -36,9 +35,7 @@ var _ = Describe("[internal] deprecations", func() {
 
 		BeforeEach(func() {
 			cluster = &fdbv1beta2.FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "operator-test-1",
-				},
+				Name: "operator-test-1",
 				Spec: fdbv1beta2.FoundationDBClusterSpec{
 					Version: fdbv1beta2.Versions.Default.String(),
 				},

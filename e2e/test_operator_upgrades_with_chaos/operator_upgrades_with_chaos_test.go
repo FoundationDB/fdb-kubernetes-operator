@@ -106,10 +106,8 @@ var _ = Describe("Operator Upgrades with chaos-mesh", Label("e2e", "pr"), func()
 				ctx,
 				fixtures.PodSelector(partitionedPod),
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces:     []string{partitionedPod.Namespace},
-						LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
-					},
+					Namespaces:     []string{partitionedPod.Namespace},
+					LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
 				},
 			)
 
@@ -155,10 +153,8 @@ var _ = Describe("Operator Upgrades with chaos-mesh", Label("e2e", "pr"), func()
 				ctx,
 				fixtures.PodSelector(partitionedPod),
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces:     []string{partitionedPod.Namespace},
-						LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
-					},
+					Namespaces:     []string{partitionedPod.Namespace},
+					LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
 				},
 			)
 
@@ -220,10 +216,8 @@ var _ = Describe("Operator Upgrades with chaos-mesh", Label("e2e", "pr"), func()
 
 			factory.InjectNetworkLoss(ctx, "20", fixtures.PodsSelector(pickedPods),
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces:     []string{fdbCluster.Namespace()},
-						LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
-					},
+					Namespaces:     []string{fdbCluster.Namespace()},
+					LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
 				}, chaosmesh.Both)
 
 			// Also inject network loss b/w operator pods and cluster pods.
@@ -232,11 +226,9 @@ var _ = Describe("Operator Upgrades with chaos-mesh", Label("e2e", "pr"), func()
 				"20",
 				fixtures.PodsSelector(allPods.Items),
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces: []string{fdbCluster.Namespace()},
-						LabelSelectors: map[string]string{
-							"app": "fdb-kubernetes-operator-controller-manager",
-						},
+					Namespaces: []string{fdbCluster.Namespace()},
+					LabelSelectors: map[string]string{
+						"app": "fdb-kubernetes-operator-controller-manager",
 					},
 				},
 				chaosmesh.Both)

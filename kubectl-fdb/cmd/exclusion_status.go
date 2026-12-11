@@ -21,7 +21,7 @@
 package cmd
 
 import (
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io"
 	"os"
@@ -558,7 +558,7 @@ func getExclusionStatus(
 		}
 
 		status := &fdbv1beta2.FoundationDBStatus{}
-		err = json.Unmarshal(res, status)
+		err = jsonv2.Unmarshal(res, status)
 		if err != nil {
 			// If an error occurs retry
 			cmd.PrintErrln(err)

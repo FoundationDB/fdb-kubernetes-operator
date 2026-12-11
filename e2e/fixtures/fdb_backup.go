@@ -34,7 +34,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -93,10 +92,8 @@ func (factory *Factory) GenerateBackupSpecForCluster(
 	}
 
 	backup := &fdbv1beta2.FoundationDBBackup{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ptr.Deref(config.BackupName, fdbCluster.Name()),
-			Namespace: fdbCluster.Namespace(),
-		},
+		Name:      ptr.Deref(config.BackupName, fdbCluster.Name()),
+		Namespace: fdbCluster.Namespace(),
 		Spec: fdbv1beta2.FoundationDBBackupSpec{
 			AllowTagOverride: new(true),
 			ClusterName:      fdbCluster.Name(),
@@ -173,26 +170,20 @@ func (factory *Factory) GenerateBackupSpecForCluster(
 					Volumes: []corev1.Volume{
 						{
 							Name: "fdb-certs",
-							VolumeSource: corev1.VolumeSource{
-								Secret: &corev1.SecretVolumeSource{
-									SecretName: factory.GetSecretName(),
-								},
+							Secret: &corev1.SecretVolumeSource{
+								SecretName: factory.GetSecretName(),
 							},
 						},
 						{
 							Name: "backup-credentials",
-							VolumeSource: corev1.VolumeSource{
-								Secret: &corev1.SecretVolumeSource{
-									SecretName: factory.GetBackupSecretName(),
-								},
+							Secret: &corev1.SecretVolumeSource{
+								SecretName: factory.GetBackupSecretName(),
 							},
 						},
 						{
 							Name: "encryption-key",
-							VolumeSource: corev1.VolumeSource{
-								Secret: &corev1.SecretVolumeSource{
-									SecretName: factory.GetEncryptionKeySecretName(),
-								},
+							Secret: &corev1.SecretVolumeSource{
+								SecretName: factory.GetEncryptionKeySecretName(),
 							},
 						},
 					},

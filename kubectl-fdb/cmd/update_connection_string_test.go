@@ -30,7 +30,6 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/spf13/cobra"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/cli-runtime/pkg/genericiooptions"
 	ctrlClient "sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -77,10 +76,8 @@ var _ = Describe("[plugin] update connection string command", func() {
 			BeforeEach(func() {
 				connectionString = "test:4321id@127.0.0.1:4500"
 				Expect(k8sClient.Create(context.Background(), &corev1.ConfigMap{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      fmt.Sprintf("%s-config", cluster.Name),
-						Namespace: cluster.Namespace,
-					},
+					Name:      fmt.Sprintf("%s-config", cluster.Name),
+					Namespace: cluster.Namespace,
 					Data: map[string]string{
 						fdbv1beta2.ClusterFileKey: cluster.Status.ConnectionString,
 					},

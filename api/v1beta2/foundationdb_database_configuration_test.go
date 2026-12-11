@@ -34,12 +34,10 @@ var _ = Describe("DatabaseConfiguration", func() {
 				StorageEngine:  StorageEngineSSD,
 				RedundancyMode: RedundancyModeTriple,
 				UsableRegions:  1,
-				RoleCounts: RoleCounts{
-					Logs:      3,
-					Storage:   3,
-					Proxies:   3,
-					Resolvers: 1,
-				},
+				Logs:           3,
+				Storage:        3,
+				Proxies:        3,
+				Resolvers:      1,
 				Regions: []Region{
 					{
 						DataCenters: []DataCenter{
@@ -83,12 +81,10 @@ var _ = Describe("DatabaseConfiguration", func() {
 				StorageEngine:  StorageEngineSSD,
 				RedundancyMode: RedundancyModeTriple,
 				UsableRegions:  1,
-				RoleCounts: RoleCounts{
-					Logs:      3,
-					Storage:   3,
-					Proxies:   3,
-					Resolvers: 1,
-				},
+				Logs:           3,
+				Storage:        3,
+				Proxies:        3,
+				Resolvers:      1,
 				Regions: []Region{
 					{
 						DataCenters: []DataCenter{

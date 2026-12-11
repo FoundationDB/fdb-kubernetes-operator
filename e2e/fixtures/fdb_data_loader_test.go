@@ -26,7 +26,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/scheme"
 )
 
@@ -52,9 +51,7 @@ var _ = Describe("FDB Data Loader", func() {
 					featureOperatorUnifiedImage: true,
 				},
 				certificate: &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "test-cert",
-					},
+					Name: "test-cert",
 				},
 				controllerRuntimeClient: k8sClient,
 			}
@@ -65,10 +62,8 @@ var _ = Describe("FDB Data Loader", func() {
 			It("should generate a decoder without errors", func(ctx SpecContext) {
 				factory.CreateDataLoaderIfAbsentWithOptions(ctx, &FdbCluster{
 					cluster: &fdbv1beta2.FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      "test-cluster",
-							Namespace: "test",
-						},
+						Name:      "test-cluster",
+						Namespace: "test",
 						Spec: fdbv1beta2.FoundationDBClusterSpec{
 							LogGroup: "test",
 						},
@@ -83,10 +78,8 @@ var _ = Describe("FDB Data Loader", func() {
 			It("should generate a decoder without errors", func(ctx SpecContext) {
 				factory.CreateDataLoaderIfAbsentWithOptions(ctx, &FdbCluster{
 					cluster: &fdbv1beta2.FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      "test-cluster",
-							Namespace: "test",
-						},
+						Name:      "test-cluster",
+						Namespace: "test",
 						Spec: fdbv1beta2.FoundationDBClusterSpec{
 							LogGroup: "test",
 						},

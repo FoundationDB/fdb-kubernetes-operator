@@ -84,7 +84,7 @@ var _ = Describe("update_status", func() {
 			)
 			Expect(err).NotTo(HaveOccurred())
 			node = &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{Name: pod.Spec.NodeName},
+				Name: pod.Spec.NodeName,
 			}
 
 			globalControllerLogger.Info(
@@ -522,10 +522,8 @@ var _ = Describe("update_status", func() {
 					k8sClient.Delete(
 						context.Background(),
 						&corev1.Pod{
-							ObjectMeta: metav1.ObjectMeta{
-								Name:      pickedProcessGroup.GetPodName(cluster),
-								Namespace: cluster.Namespace,
-							},
+							Name:      pickedProcessGroup.GetPodName(cluster),
+							Namespace: cluster.Namespace,
 						},
 					),
 				).NotTo(HaveOccurred())
@@ -2078,15 +2076,13 @@ var _ = Describe("update_status", func() {
 			BeforeEach(func() {
 				unknownID = "storage-999999"
 				pod := &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
-						Namespace: cluster.Namespace,
-						Labels: internal.GetPodMatchLabels(
-							cluster,
-							fdbv1beta2.ProcessClassStorage,
-							string(unknownID),
-						),
-					},
+					Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
+					Namespace: cluster.Namespace,
+					Labels: internal.GetPodMatchLabels(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+						string(unknownID),
+					),
 				}
 				Expect(k8sClient.Create(context.TODO(), pod)).To(Succeed())
 			})
@@ -2109,15 +2105,13 @@ var _ = Describe("update_status", func() {
 			BeforeEach(func() {
 				unknownID := fdbv1beta2.ProcessGroupID("storage-999999")
 				pod := &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
-						Namespace: cluster.Namespace,
-						Labels: internal.GetPodMatchLabels(
-							cluster,
-							fdbv1beta2.ProcessClassStorage,
-							string(unknownID),
-						),
-					},
+					Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
+					Namespace: cluster.Namespace,
+					Labels: internal.GetPodMatchLabels(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+						string(unknownID),
+					),
 				}
 				Expect(k8sClient.Create(context.TODO(), pod)).To(Succeed())
 				Expect(k8sClient.MockStuckTermination(pod, true)).To(Succeed())
@@ -2139,15 +2133,13 @@ var _ = Describe("update_status", func() {
 			BeforeEach(func() {
 				unknownID = "storage-999999"
 				pvc := &corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
-						Namespace: cluster.Namespace,
-						Labels: internal.GetPodMatchLabels(
-							cluster,
-							fdbv1beta2.ProcessClassStorage,
-							string(unknownID),
-						),
-					},
+					Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
+					Namespace: cluster.Namespace,
+					Labels: internal.GetPodMatchLabels(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+						string(unknownID),
+					),
 				}
 				Expect(k8sClient.Create(context.TODO(), pvc)).To(Succeed())
 			})
@@ -2170,15 +2162,13 @@ var _ = Describe("update_status", func() {
 			BeforeEach(func() {
 				unknownID := fdbv1beta2.ProcessGroupID("storage-999999")
 				pvc := &corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
-						Namespace: cluster.Namespace,
-						Labels: internal.GetPodMatchLabels(
-							cluster,
-							fdbv1beta2.ProcessClassStorage,
-							string(unknownID),
-						),
-					},
+					Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
+					Namespace: cluster.Namespace,
+					Labels: internal.GetPodMatchLabels(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+						string(unknownID),
+					),
 				}
 				Expect(k8sClient.Create(context.TODO(), pvc)).To(Succeed())
 				Expect(k8sClient.MockStuckTermination(pvc, true)).To(Succeed())
@@ -2200,15 +2190,13 @@ var _ = Describe("update_status", func() {
 			BeforeEach(func() {
 				unknownID = "storage-999999"
 				svc := &corev1.Service{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
-						Namespace: cluster.Namespace,
-						Labels: internal.GetPodMatchLabels(
-							cluster,
-							fdbv1beta2.ProcessClassStorage,
-							string(unknownID),
-						),
-					},
+					Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
+					Namespace: cluster.Namespace,
+					Labels: internal.GetPodMatchLabels(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+						string(unknownID),
+					),
 				}
 				Expect(k8sClient.Create(context.TODO(), svc)).To(Succeed())
 			})
@@ -2230,11 +2218,9 @@ var _ = Describe("update_status", func() {
 		When("a service without a process group ID label exists", func() {
 			BeforeEach(func() {
 				svc := &corev1.Service{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      cluster.Name + "-headless",
-						Namespace: cluster.Namespace,
-						Labels:    cluster.GetMatchLabels(),
-					},
+					Name:      cluster.Name + "-headless",
+					Namespace: cluster.Namespace,
+					Labels:    cluster.GetMatchLabels(),
 				}
 				Expect(k8sClient.Create(context.TODO(), svc)).To(Succeed())
 			})
@@ -2252,15 +2238,13 @@ var _ = Describe("update_status", func() {
 			BeforeEach(func() {
 				unknownID := fdbv1beta2.ProcessGroupID("storage-999999")
 				svc := &corev1.Service{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
-						Namespace: cluster.Namespace,
-						Labels: internal.GetPodMatchLabels(
-							cluster,
-							fdbv1beta2.ProcessClassStorage,
-							string(unknownID),
-						),
-					},
+					Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
+					Namespace: cluster.Namespace,
+					Labels: internal.GetPodMatchLabels(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+						string(unknownID),
+					),
 				}
 				Expect(k8sClient.Create(context.TODO(), svc)).To(Succeed())
 				Expect(k8sClient.MockStuckTermination(svc, true)).To(Succeed())
@@ -2282,28 +2266,24 @@ var _ = Describe("update_status", func() {
 			BeforeEach(func() {
 				unknownID = "storage-999999"
 				pod := &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
-						Namespace: cluster.Namespace,
-						Labels: internal.GetPodMatchLabels(
-							cluster,
-							fdbv1beta2.ProcessClassStorage,
-							string(unknownID),
-						),
-					},
+					Name:      fmt.Sprintf("%s-%s", cluster.Name, unknownID),
+					Namespace: cluster.Namespace,
+					Labels: internal.GetPodMatchLabels(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+						string(unknownID),
+					),
 				}
 				Expect(k8sClient.Create(context.TODO(), pod)).To(Succeed())
 
 				pvc := &corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      fmt.Sprintf("data-%s-%s", cluster.Name, unknownID),
-						Namespace: cluster.Namespace,
-						Labels: internal.GetPodMatchLabels(
-							cluster,
-							fdbv1beta2.ProcessClassStorage,
-							string(unknownID),
-						),
-					},
+					Name:      fmt.Sprintf("data-%s-%s", cluster.Name, unknownID),
+					Namespace: cluster.Namespace,
+					Labels: internal.GetPodMatchLabels(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+						string(unknownID),
+					),
 				}
 				Expect(k8sClient.Create(context.TODO(), pvc)).To(Succeed())
 			})

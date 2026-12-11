@@ -23,7 +23,6 @@ package v1beta2
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("[api] FoundationDBRestore", func() {
@@ -46,9 +45,7 @@ var _ = Describe("[api] FoundationDBRestore", func() {
 			},
 			Entry("A restore with a blobstore config",
 				FoundationDBRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBRestoreSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -58,9 +55,7 @@ var _ = Describe("[api] FoundationDBRestore", func() {
 				"blobstore://account@account:443/mybackup?bucket=fdb-backups"),
 			Entry("A restore with a blobstore config with backup name",
 				FoundationDBRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBRestoreSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -71,9 +66,7 @@ var _ = Describe("[api] FoundationDBRestore", func() {
 				"blobstore://account@account:443/test?bucket=fdb-backups"),
 			Entry("A restore with a blobstore config with a bucket name",
 				FoundationDBRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBRestoreSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -84,9 +77,7 @@ var _ = Describe("[api] FoundationDBRestore", func() {
 				"blobstore://account@account:443/mybackup?bucket=my-bucket"),
 			Entry("A restore with a blobstore config with a bucket and backup name",
 				FoundationDBRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBRestoreSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -99,9 +90,7 @@ var _ = Describe("[api] FoundationDBRestore", func() {
 			Entry(
 				"A restore with a blobstore config with HTTP parameters and backup and bucket name",
 				FoundationDBRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBRestoreSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -117,9 +106,7 @@ var _ = Describe("[api] FoundationDBRestore", func() {
 			),
 			Entry("A restore with a blobstore config with HTTP parameters",
 				FoundationDBRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBRestoreSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",

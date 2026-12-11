@@ -24,7 +24,6 @@ import (
 	"context"
 
 	chaosmesh "github.com/FoundationDB/fdb-kubernetes-operator/v2/e2e/chaos-mesh/api/v1alpha1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // ScheduleInjectPodKill schedules a Pod Kill action.
@@ -73,11 +72,9 @@ func (factory *Factory) scheduleInjectPod(
 ) *ChaosMeshExperiment {
 	return factory.CreateExperiment(ctx,
 		&chaosmesh.Schedule{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: factory.GetChaosNamespace(),
-				Labels:    factory.GetDefaultLabels(),
-			},
+			Name:      name,
+			Namespace: factory.GetChaosNamespace(),
+			Labels:    factory.GetDefaultLabels(),
 			Spec: chaosmesh.ScheduleSpec{
 				Schedule:          schedule,
 				ConcurrencyPolicy: chaosmesh.AllowConcurrent,
@@ -86,10 +83,8 @@ func (factory *Factory) scheduleInjectPod(
 				ScheduleItem: chaosmesh.ScheduleItem{
 					EmbedChaos: chaosmesh.EmbedChaos{
 						PodChaos: &chaosmesh.PodChaosSpec{
-							Action: action,
-							ContainerSelector: chaosmesh.ContainerSelector{
-								PodSelector: target,
-							},
+							Action:      action,
+							PodSelector: target,
 						},
 					},
 				},
@@ -106,11 +101,9 @@ func (factory *Factory) InjectPodFailure(
 
 	return factory.CreateExperiment(ctx,
 		&chaosmesh.PodChaos{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      factory.RandStringRunes(32),
-				Namespace: factory.GetChaosNamespace(),
-				Labels:    factory.GetDefaultLabels(),
-			},
+			Name:      factory.RandStringRunes(32),
+			Namespace: factory.GetChaosNamespace(),
+			Labels:    factory.GetDefaultLabels(),
 			Spec: chaosmesh.PodChaosSpec{
 				Action:   chaosmesh.PodFailureAction,
 				Duration: new(ChaosDurationForever),

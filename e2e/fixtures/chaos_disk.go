@@ -25,7 +25,6 @@ import (
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	chaosmesh "github.com/FoundationDB/fdb-kubernetes-operator/v2/e2e/chaos-mesh/api/v1alpha1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // InjectDiskFailure injects a disk failure for all Pods selected by the selector.
@@ -106,11 +105,9 @@ func (factory *Factory) InjectDiskFailureWithPathAndDuration(
 ) *ChaosMeshExperiment {
 	return factory.CreateExperiment(ctx,
 		&chaosmesh.IOChaos{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      factory.RandStringRunes(32),
-				Namespace: factory.GetChaosNamespace(),
-				Labels:    factory.GetDefaultLabels(),
-			},
+			Name:      factory.RandStringRunes(32),
+			Namespace: factory.GetChaosNamespace(),
+			Labels:    factory.GetDefaultLabels(),
 			Spec: chaosmesh.IOChaosSpec{
 				Action:   chaosmesh.IoFaults,
 				Duration: new(duration),
@@ -138,11 +135,9 @@ func (factory *Factory) InjectIOLatency(
 ) *ChaosMeshExperiment {
 	return factory.CreateExperiment(ctx,
 		&chaosmesh.IOChaos{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      factory.RandStringRunes(32),
-				Namespace: factory.GetChaosNamespace(),
-				Labels:    factory.GetDefaultLabels(),
-			},
+			Name:      factory.RandStringRunes(32),
+			Namespace: factory.GetChaosNamespace(),
+			Labels:    factory.GetDefaultLabels(),
 			Spec: chaosmesh.IOChaosSpec{
 				Action:   chaosmesh.IoLatency,
 				Duration: new(ChaosDurationForever),

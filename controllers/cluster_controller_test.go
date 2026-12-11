@@ -43,7 +43,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/net"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -1283,10 +1282,8 @@ var _ = Describe("cluster_controller", func() {
 			BeforeEach(func() {
 				cluster.Spec.Processes = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessSettings{
 					fdbv1beta2.ProcessClassGeneral: {PodTemplate: &corev1.PodTemplateSpec{
-						ObjectMeta: metav1.ObjectMeta{
-							Labels: map[string]string{
-								"fdb-label": "value3",
-							},
+						Labels: map[string]string{
+							"fdb-label": "value3",
 						},
 						Spec: corev1.PodSpec{
 							Containers: []corev1.Container{},
@@ -1341,10 +1338,8 @@ var _ = Describe("cluster_controller", func() {
 
 				cluster.Spec.Processes = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessSettings{
 					fdbv1beta2.ProcessClassGeneral: {PodTemplate: &corev1.PodTemplateSpec{
-						ObjectMeta: metav1.ObjectMeta{
-							Annotations: map[string]string{
-								"fdb-annotation": "value1",
-							},
+						Annotations: map[string]string{
+							"fdb-annotation": "value1",
 						},
 						Spec: corev1.PodSpec{
 							Containers: []corev1.Container{},
@@ -1434,10 +1429,8 @@ var _ = Describe("cluster_controller", func() {
 					cluster.Spec.Processes = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessSettings{
 						fdbv1beta2.ProcessClassGeneral: {
 							VolumeClaimTemplate: &corev1.PersistentVolumeClaim{
-								ObjectMeta: metav1.ObjectMeta{
-									Labels: map[string]string{
-										"fdb-label": "value3",
-									},
+								Labels: map[string]string{
+									"fdb-label": "value3",
 								},
 							},
 						},
@@ -1495,10 +1488,8 @@ var _ = Describe("cluster_controller", func() {
 					cluster.Spec.Processes = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessSettings{
 						fdbv1beta2.ProcessClassGeneral: {
 							VolumeClaimTemplate: &corev1.PersistentVolumeClaim{
-								ObjectMeta: metav1.ObjectMeta{
-									Annotations: map[string]string{
-										"fdb-annotation": "value1",
-									},
+								Annotations: map[string]string{
+									"fdb-annotation": "value1",
 								},
 							},
 						},
@@ -1580,10 +1571,8 @@ var _ = Describe("cluster_controller", func() {
 		Context("with a change to config map labels", func() {
 			BeforeEach(func() {
 				cluster.Spec.ConfigMap = &corev1.ConfigMap{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							"fdb-label": "value3",
-						},
+					Labels: map[string]string{
+						"fdb-label": "value3",
 					},
 				}
 				Expect(k8sClient.Update(context.TODO(), cluster)).To(Succeed())
@@ -1633,10 +1622,8 @@ var _ = Describe("cluster_controller", func() {
 				Expect(err).NotTo(HaveOccurred())
 
 				cluster.Spec.ConfigMap = &corev1.ConfigMap{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							"fdb-annotation": "value1",
-						},
+					Annotations: map[string]string{
+						"fdb-annotation": "value1",
 					},
 				}
 				err = k8sClient.Update(context.TODO(), cluster)
@@ -3786,9 +3773,7 @@ var _ = Describe("cluster_controller", func() {
 
 				// Create a new node
 				unrelatedNode = &corev1.Node{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "test-node",
-					},
+					Name: "test-node",
 				}
 				err = k8sClient.Create(context.Background(), unrelatedNode)
 				Expect(err).NotTo(HaveOccurred())
@@ -4582,7 +4567,7 @@ var _ = Describe("cluster_controller", func() {
 				Expect(err).NotTo(HaveOccurred())
 				rateLimiter := options.RateLimiter
 				request := reconcile.Request{
-					NamespacedName: types.NamespacedName{Namespace: "default", Name: "test"},
+					Namespace: "default", Name: "test",
 				}
 
 				// Each call records one more reconciliation error. Without the maximum, the

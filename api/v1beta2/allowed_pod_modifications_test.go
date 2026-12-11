@@ -184,10 +184,8 @@ var _ = Describe("AllowedPodModifications", func() {
 		Entry("secret volume, no volume source allowlist configured",
 			&corev1.PodSpec{
 				Volumes: []corev1.Volume{{
-					Name: "credentials",
-					VolumeSource: corev1.VolumeSource{
-						Secret: &corev1.SecretVolumeSource{SecretName: "my-secret"},
-					},
+					Name:   "credentials",
+					Secret: &corev1.SecretVolumeSource{SecretName: "my-secret"},
 				}},
 			},
 			&AllowedPodModifications{},
@@ -196,10 +194,8 @@ var _ = Describe("AllowedPodModifications", func() {
 		Entry("secret volume, allowlist contains secret",
 			&corev1.PodSpec{
 				Volumes: []corev1.Volume{{
-					Name: "credentials",
-					VolumeSource: corev1.VolumeSource{
-						Secret: &corev1.SecretVolumeSource{SecretName: "my-secret"},
-					},
+					Name:   "credentials",
+					Secret: &corev1.SecretVolumeSource{SecretName: "my-secret"},
 				}},
 			},
 			&AllowedPodModifications{AllowedAdditionalVolumeSources: map[string]None{"secret": {}}},
@@ -209,10 +205,8 @@ var _ = Describe("AllowedPodModifications", func() {
 			"secret volume, allowlist does not contain secret",
 			&corev1.PodSpec{
 				Volumes: []corev1.Volume{{
-					Name: "credentials",
-					VolumeSource: corev1.VolumeSource{
-						Secret: &corev1.SecretVolumeSource{SecretName: "my-secret"},
-					},
+					Name:   "credentials",
+					Secret: &corev1.SecretVolumeSource{SecretName: "my-secret"},
 				}},
 			},
 			&AllowedPodModifications{
@@ -229,9 +223,9 @@ var _ = Describe("AllowedPodModifications", func() {
 			&corev1.PodSpec{
 				Volumes: []corev1.Volume{{
 					Name: "config",
-					VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-						LocalObjectReference: corev1.LocalObjectReference{Name: "my-config"},
-					}},
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						Name: "my-config",
+					},
 				}},
 			},
 			&AllowedPodModifications{
@@ -245,19 +239,13 @@ var _ = Describe("AllowedPodModifications", func() {
 				Volumes: []corev1.Volume{
 					{
 						Name: "config",
-						VolumeSource: corev1.VolumeSource{
-							ConfigMap: &corev1.ConfigMapVolumeSource{
-								LocalObjectReference: corev1.LocalObjectReference{
-									Name: "my-config",
-								},
-							},
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							Name: "my-config",
 						},
 					},
 					{
-						Name: "credentials",
-						VolumeSource: corev1.VolumeSource{
-							Secret: &corev1.SecretVolumeSource{SecretName: "my-secret"},
-						},
+						Name:   "credentials",
+						Secret: &corev1.SecretVolumeSource{SecretName: "my-secret"},
 					},
 				},
 			},
@@ -272,19 +260,13 @@ var _ = Describe("AllowedPodModifications", func() {
 				Volumes: []corev1.Volume{
 					{
 						Name: "config",
-						VolumeSource: corev1.VolumeSource{
-							ConfigMap: &corev1.ConfigMapVolumeSource{
-								LocalObjectReference: corev1.LocalObjectReference{
-									Name: "my-config",
-								},
-							},
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							Name: "my-config",
 						},
 					},
 					{
-						Name: "host-vol",
-						VolumeSource: corev1.VolumeSource{
-							HostPath: &corev1.HostPathVolumeSource{Path: "/etc"},
-						},
+						Name:     "host-vol",
+						HostPath: &corev1.HostPathVolumeSource{Path: "/etc"},
 					},
 				},
 			},

@@ -36,7 +36,6 @@ import (
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	ctrlClient "sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -454,12 +453,10 @@ var _ = Describe("Operator Backup", Label("e2e", "pr", "foundationdb-pr"), func(
 						spec := deployment.Spec.Template.Spec
 						spec.NodeName = "doesnotexist"
 						terminalPod := &corev1.Pod{
-							ObjectMeta: metav1.ObjectMeta{
-								Name:      terminalPodName,
-								Namespace: currentBackup.Namespace,
-								Labels:    deployment.Spec.Template.Labels,
-							},
-							Spec: spec,
+							Name:      terminalPodName,
+							Namespace: currentBackup.Namespace,
+							Labels:    deployment.Spec.Template.Labels,
+							Spec:      spec,
 						}
 
 						Expect(factory.GetControllerRuntimeClient().DeleteAllOf(ctx, &corev1.Pod{},
@@ -592,10 +589,8 @@ var _ = Describe("Operator Backup", Label("e2e", "pr", "foundationdb-pr"), func(
 					processSpec.PodTemplate.Spec.Volumes,
 					corev1.Volume{
 						Name: "backup-credentials",
-						VolumeSource: corev1.VolumeSource{
-							Secret: &corev1.SecretVolumeSource{
-								SecretName: factory.GetBackupSecretName(),
-							},
+						Secret: &corev1.SecretVolumeSource{
+							SecretName: factory.GetBackupSecretName(),
 						},
 					},
 				)

@@ -31,7 +31,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/config"
@@ -140,10 +139,8 @@ func (factory *Factory) createNamespace(ctx context.Context, suffix string) stri
 
 	// Create the backup credentials for backup related operations.
 	backupCredentials := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      factory.GetBackupSecretName(),
-			Namespace: namespace,
-		},
+		Name:      factory.GetBackupSecretName(),
+		Namespace: namespace,
 		StringData: map[string]string{
 			"credentials": `{
 	"accounts": {
@@ -220,9 +217,7 @@ func (factory *Factory) createNamespace(ctx context.Context, suffix string) stri
 		}).WithTimeout(2 * time.Minute).WithPolling(1 * time.Second).Should(gomega.Succeed())
 
 		factory.Delete(context.Background(), &corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: namespace,
-			},
+			Name: namespace,
 		})
 
 		return nil
@@ -286,31 +281,25 @@ func (factory *Factory) checkIfNamespaceIsTerminating(ctx context.Context, name 
 
 func (factory *Factory) ensureNamespaceExists(ctx context.Context, namespace string) error {
 	return factory.CreateIfAbsent(ctx, &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   namespace,
-			Labels: factory.GetDefaultLabels(),
-			Annotations: map[string]string{
-				testSuiteNameAnnotation: testSuiteName,
-			},
+		Name:   namespace,
+		Labels: factory.GetDefaultLabels(),
+		Annotations: map[string]string{
+			testSuiteNameAnnotation: testSuiteName,
 		},
 	})
 }
 
 func (factory *Factory) ensureRBACSetupExists(ctx context.Context, namespace string) {
 	gomega.Expect(factory.CreateIfAbsent(ctx, &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      foundationdbServiceAccount,
-			Labels:    factory.GetDefaultLabels(),
-			Namespace: namespace,
-		},
+		Name:      foundationdbServiceAccount,
+		Labels:    factory.GetDefaultLabels(),
+		Namespace: namespace,
 	})).ToNot(gomega.HaveOccurred())
 
 	gomega.Expect(factory.CreateIfAbsent(ctx, &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      foundationdbServiceAccount,
-			Labels:    factory.GetDefaultLabels(),
-			Namespace: namespace,
-		},
+		Name:      foundationdbServiceAccount,
+		Labels:    factory.GetDefaultLabels(),
+		Namespace: namespace,
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{
@@ -331,11 +320,9 @@ func (factory *Factory) ensureRBACSetupExists(ctx context.Context, namespace str
 	})).ToNot(gomega.HaveOccurred())
 
 	gomega.Expect(factory.CreateIfAbsent(ctx, &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      foundationdbServiceAccount,
-			Labels:    factory.GetDefaultLabels(),
-			Namespace: namespace,
-		},
+		Name:      foundationdbServiceAccount,
+		Labels:    factory.GetDefaultLabels(),
+		Namespace: namespace,
 		RoleRef: rbacv1.RoleRef{
 			Name:     foundationdbServiceAccount,
 			APIGroup: rbacv1.GroupName,
@@ -351,11 +338,9 @@ func (factory *Factory) ensureRBACSetupExists(ctx context.Context, namespace str
 
 	nodeRoleName := namespace + "-" + foundationdbNodeRole
 	gomega.Expect(factory.CreateIfAbsent(ctx, &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nodeRoleName,
-			Labels:    factory.GetDefaultLabels(),
-			Namespace: namespace,
-		},
+		Name:      nodeRoleName,
+		Labels:    factory.GetDefaultLabels(),
+		Namespace: namespace,
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{
@@ -374,11 +359,9 @@ func (factory *Factory) ensureRBACSetupExists(ctx context.Context, namespace str
 	})).ToNot(gomega.HaveOccurred())
 
 	gomega.Expect(factory.CreateIfAbsent(ctx, &rbacv1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nodeRoleName,
-			Labels:    factory.GetDefaultLabels(),
-			Namespace: namespace,
-		},
+		Name:      nodeRoleName,
+		Labels:    factory.GetDefaultLabels(),
+		Namespace: namespace,
 		RoleRef: rbacv1.RoleRef{
 			Name:     nodeRoleName,
 			APIGroup: rbacv1.GroupName,
@@ -395,17 +378,13 @@ func (factory *Factory) ensureRBACSetupExists(ctx context.Context, namespace str
 
 	factory.AddShutdownHook(func() error {
 		factory.Delete(context.Background(), &rbacv1.ClusterRole{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      nodeRoleName,
-				Namespace: namespace,
-			},
+			Name:      nodeRoleName,
+			Namespace: namespace,
 		})
 
 		factory.Delete(context.Background(), &rbacv1.ClusterRoleBinding{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      nodeRoleName,
-				Namespace: namespace,
-			},
+			Name:      nodeRoleName,
+			Namespace: namespace,
 		})
 
 		return nil

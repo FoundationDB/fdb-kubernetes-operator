@@ -27,16 +27,13 @@ import (
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // newTestCluster returns a minimal FoundationDBCluster with locking explicitly enabled via LockOptions.
 func newTestCluster() *fdbv1beta2.FoundationDBCluster {
 	return &fdbv1beta2.FoundationDBCluster{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-cluster",
-			Namespace: "test-ns",
-		},
+		Name:      "test-cluster",
+		Namespace: "test-ns",
 		Spec: fdbv1beta2.FoundationDBClusterSpec{
 			ProcessGroupIDPrefix: "test-operator",
 			LockOptions: fdbv1beta2.LockOptions{

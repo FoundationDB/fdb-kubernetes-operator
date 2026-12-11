@@ -23,7 +23,6 @@ package v1beta2
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("[api] FoundationDBBackup", func() {
@@ -31,11 +30,9 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 
 	BeforeEach(func() {
 		backup = &FoundationDBBackup{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "sample-cluster",
-				Namespace: "default",
-			},
-			Spec: FoundationDBBackupSpec{},
+			Name:      "sample-cluster",
+			Namespace: "default",
+			Spec:      FoundationDBBackupSpec{},
 		}
 	})
 
@@ -45,11 +42,9 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 
 			createBackup := func() *FoundationDBBackup {
 				return &FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:       "sample-cluster",
-						Namespace:  "default",
-						Generation: 2,
-					},
+					Name:       "sample-cluster",
+					Namespace:  "default",
+					Generation: 2,
 					Spec: FoundationDBBackupSpec{
 						AgentCount: &agentCount,
 						BlobStoreConfiguration: &BlobStoreConfiguration{
@@ -324,9 +319,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			},
 			Entry("A Backup with a blobstore config with backup name",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -338,9 +331,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with backup name without user and password information",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "@account",
@@ -352,9 +343,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			),
 			Entry("A Backup with a blobstore config with a bucket name",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -365,9 +354,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 				"blobstore://account@account:443/mybackup?bucket=my-bucket"),
 			Entry("A Backup with a blobstore config with a bucket and backup name",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -380,9 +367,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with a bucket and backup name and a defined port",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account:931",
@@ -396,9 +381,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with a bucket and backup name and HTTPS parameters",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -415,9 +398,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with a bucket and backup name and HTTPS parameters (shorthand)",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -434,9 +415,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with HTTP parameters and backup and bucket name",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -452,9 +431,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			),
 			Entry("A Backup with a blobstore config with HTTP parameters",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -467,9 +444,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 				"blobstore://account@account:80/mybackup?bucket=fdb-backups&secure_connection=0"),
 			Entry("A Backup with a blobstore config with HTTP parameters and a defined port",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account:8453",
@@ -483,9 +458,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with HTTP parameters (shorthand) and a defined port",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account:8453",
@@ -499,9 +472,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			),
 			Entry("A Backup with a blobstore config with invalid HTTP parameters",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account",
@@ -515,9 +486,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with invalid HTTP parameters and a defined port",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@account:633",
@@ -532,9 +501,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with IPv6 and a defined port",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@[2001:0db8:85a3:0000:0000:8a2e:0370:7334]:633",
@@ -546,9 +513,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with IPv6 and no defined port",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@[2001:0db8:85a3:0000:0000:8a2e:0370:7334]",
@@ -633,9 +598,7 @@ var _ = Describe("[api] FoundationDBBackup", func() {
 			Entry(
 				"A Backup with a blobstore config with IPv6 and no defined port (sc=0)",
 				FoundationDBBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "mybackup",
-					},
+					Name: "mybackup",
 					Spec: FoundationDBBackupSpec{
 						BlobStoreConfiguration: &BlobStoreConfiguration{
 							AccountName: "account@[2001:0db8:85a3:0000:0000:8a2e:0370:7334]",

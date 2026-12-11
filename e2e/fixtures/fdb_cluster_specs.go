@@ -74,10 +74,8 @@ func (factory *Factory) createFDBClusterSpec(
 	}
 
 	return &fdbv1beta2.FoundationDBCluster{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      config.Name,
-			Namespace: config.Namespace,
-		},
+		Name:      config.Name,
+		Namespace: config.Namespace,
 		Spec: fdbv1beta2.FoundationDBClusterSpec{
 			MinimumUptimeSecondsForBounce: 30,
 			Version:                       config.GetVersion(),
@@ -188,10 +186,8 @@ func (factory *Factory) createPodTemplate(
 	}
 
 	return &corev1.PodTemplateSpec{
-		ObjectMeta: metav1.ObjectMeta{
-			// Tell the cluster autoscaler never to remove a node that an FDB pod is running on.
-			Annotations: annotations,
-		},
+		// Tell the cluster autoscaler never to remove a node that an FDB pod is running on.
+		Annotations: annotations,
 		Spec: corev1.PodSpec{
 			ServiceAccountName: foundationdbServiceAccount,
 			NodeSelector:       config.NodeSelector,
@@ -313,10 +309,8 @@ func (factory *Factory) createPodTemplate(
 			Volumes: []corev1.Volume{
 				{
 					Name: "fdb-certs",
-					VolumeSource: corev1.VolumeSource{
-						Secret: &corev1.SecretVolumeSource{
-							SecretName: factory.GetSecretName(),
-						},
+					Secret: &corev1.SecretVolumeSource{
+						SecretName: factory.GetSecretName(),
 					},
 				},
 			},

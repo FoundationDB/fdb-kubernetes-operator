@@ -44,10 +44,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 		When("the version does not supports grv and commit proxies", func() {
 			It("should return the default role counts", func() {
 				cluster := &FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "foo",
-						Namespace: "default",
-					},
+					Name:      "foo",
+					Namespace: "default",
 					Spec: FoundationDBClusterSpec{
 						DatabaseConfiguration: DatabaseConfiguration{
 							RedundancyMode: RedundancyModeDouble,
@@ -145,10 +143,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 
 			BeforeEach(func() {
 				cluster = &FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "foo",
-						Namespace: "default",
-					},
+					Name:      "foo",
+					Namespace: "default",
 					Spec: FoundationDBClusterSpec{
 						DatabaseConfiguration: DatabaseConfiguration{
 							RedundancyMode: RedundancyModeDouble,
@@ -359,10 +355,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 		var cluster *FoundationDBCluster
 		BeforeEach(func() {
 			cluster = &FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "foo",
-					Namespace: "default",
-				},
+				Name:      "foo",
+				Namespace: "default",
 				Spec: FoundationDBClusterSpec{
 					Version: Versions.Default.String(),
 					DatabaseConfiguration: DatabaseConfiguration{
@@ -440,10 +434,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 	When("getting the default process counts with cross cluster replication", func() {
 		It("should return the default process counts", func() {
 			cluster := &FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "foo",
-					Namespace: "default",
-				},
+				Name:      "foo",
+				Namespace: "default",
 				Spec: FoundationDBClusterSpec{
 					Version: Versions.Default.String(),
 					DatabaseConfiguration: DatabaseConfiguration{
@@ -495,10 +487,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 	When("getting the default process counts with satellites", func() {
 		It("should return the default process counts", func() {
 			cluster := &FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "foo",
-					Namespace: "default",
-				},
+				Name:      "foo",
+				Namespace: "default",
 				Spec: FoundationDBClusterSpec{
 					Version: Versions.Default.String(),
 					DatabaseConfiguration: DatabaseConfiguration{
@@ -634,10 +624,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 	When("getting desired fault tolerance", func() {
 		It("should return the desired fault tolerance", func() {
 			cluster := &FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "foo",
-					Namespace: "default",
-				},
+				Name:      "foo",
+				Namespace: "default",
 			}
 
 			Expect(cluster.DesiredFaultTolerance()).To(Equal(1))
@@ -679,10 +667,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 			When("no storage migration settings are set", func() {
 				BeforeEach(func() {
 					cluster := &FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      "foo",
-							Namespace: "default",
-						},
+						Name:      "foo",
+						Namespace: "default",
 						Spec: FoundationDBClusterSpec{
 							Version: "7.1.0",
 						},
@@ -722,10 +708,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 				BeforeEach(func() {
 					migrationType := StorageMigrationTypeGradual
 					cluster := &FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      "foo",
-							Namespace: "default",
-						},
+						Name:      "foo",
+						Namespace: "default",
 						Spec: FoundationDBClusterSpec{
 							Version: "7.1.0",
 							DatabaseConfiguration: DatabaseConfiguration{
@@ -776,10 +760,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 					migrationType := StorageMigrationTypeGradual
 					engine := StorageEngineRocksDbV1
 					cluster := &FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      "foo",
-							Namespace: "default",
-						},
+						Name:      "foo",
+						Namespace: "default",
 						Spec: FoundationDBClusterSpec{
 							Version: "7.1.0",
 							DatabaseConfiguration: DatabaseConfiguration{
@@ -1119,10 +1101,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 		When("the version supports grv and commit proxies", func() {
 			BeforeEach(func() {
 				cluster = &FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "foo",
-						Namespace: "default",
-					},
+					Name:      "foo",
+					Namespace: "default",
 					Spec: FoundationDBClusterSpec{
 						DatabaseConfiguration: DatabaseConfiguration{
 							RedundancyMode: RedundancyModeDouble,
@@ -1143,15 +1123,13 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 					RedundancyMode: RedundancyModeDouble,
 					StorageEngine:  StorageEngineSSD2,
 					UsableRegions:  1,
-					RoleCounts: RoleCounts{
-						Logs:          4,
-						Proxies:       5,
-						CommitProxies: 0,
-						GrvProxies:    0,
-						Resolvers:     1,
-						LogRouters:    -1,
-						RemoteLogs:    -1,
-					},
+					Logs:           4,
+					Proxies:        5,
+					CommitProxies:  0,
+					GrvProxies:     0,
+					Resolvers:      1,
+					LogRouters:     -1,
+					RemoteLogs:     -1,
 				}))
 
 				cluster.Spec = FoundationDBClusterSpec{
@@ -1162,15 +1140,13 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 					RedundancyMode: RedundancyModeDouble,
 					StorageEngine:  StorageEngineSSD2,
 					UsableRegions:  1,
-					RoleCounts: RoleCounts{
-						Logs:          3,
-						Proxies:       3,
-						CommitProxies: 0,
-						GrvProxies:    0,
-						Resolvers:     1,
-						LogRouters:    -1,
-						RemoteLogs:    -1,
-					},
+					Logs:           3,
+					Proxies:        3,
+					CommitProxies:  0,
+					GrvProxies:     0,
+					Resolvers:      1,
+					LogRouters:     -1,
+					RemoteLogs:     -1,
 				}))
 			})
 
@@ -1180,15 +1156,13 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 					RedundancyMode: RedundancyModeDouble,
 					StorageEngine:  StorageEngineSSD2,
 					UsableRegions:  1,
-					RoleCounts: RoleCounts{
-						Logs:          4,
-						Proxies:       3,
-						CommitProxies: 0,
-						GrvProxies:    0,
-						Resolvers:     1,
-						LogRouters:    -1,
-						RemoteLogs:    -1,
-					},
+					Logs:           4,
+					Proxies:        3,
+					CommitProxies:  0,
+					GrvProxies:     0,
+					Resolvers:      1,
+					LogRouters:     -1,
+					RemoteLogs:     -1,
 				}))
 			})
 
@@ -1199,15 +1173,13 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 					RedundancyMode: RedundancyModeDouble,
 					StorageEngine:  StorageEngineSSD2,
 					UsableRegions:  1,
-					RoleCounts: RoleCounts{
-						Logs:          4,
-						Proxies:       0,
-						CommitProxies: 2,
-						GrvProxies:    4,
-						Resolvers:     1,
-						LogRouters:    -1,
-						RemoteLogs:    -1,
-					},
+					Logs:           4,
+					Proxies:        0,
+					CommitProxies:  2,
+					GrvProxies:     4,
+					Resolvers:      1,
+					LogRouters:     -1,
+					RemoteLogs:     -1,
 				}))
 			})
 
@@ -1218,15 +1190,13 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 					RedundancyMode: RedundancyModeDouble,
 					StorageEngine:  StorageEngineSSD2,
 					UsableRegions:  1,
-					RoleCounts: RoleCounts{
-						Logs:          4,
-						Proxies:       0,
-						CommitProxies: 4,
-						GrvProxies:    1,
-						Resolvers:     1,
-						LogRouters:    -1,
-						RemoteLogs:    -1,
-					},
+					Logs:           4,
+					Proxies:        0,
+					CommitProxies:  4,
+					GrvProxies:     1,
+					Resolvers:      1,
+					LogRouters:     -1,
+					RemoteLogs:     -1,
 				}))
 			})
 
@@ -1238,15 +1208,13 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 					RedundancyMode: RedundancyModeDouble,
 					StorageEngine:  StorageEngineSSD2,
 					UsableRegions:  1,
-					RoleCounts: RoleCounts{
-						Logs:          4,
-						Proxies:       0,
-						CommitProxies: 4,
-						GrvProxies:    4,
-						Resolvers:     1,
-						LogRouters:    -1,
-						RemoteLogs:    -1,
-					},
+					Logs:           4,
+					Proxies:        0,
+					CommitProxies:  4,
+					GrvProxies:     4,
+					Resolvers:      1,
+					LogRouters:     -1,
+					RemoteLogs:     -1,
 				}))
 			})
 
@@ -1260,15 +1228,13 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 						RedundancyMode: RedundancyModeDouble,
 						StorageEngine:  StorageEngineSSD2,
 						UsableRegions:  1,
-						RoleCounts: RoleCounts{
-							Logs:          4,
-							Proxies:       0,
-							CommitProxies: 4,
-							GrvProxies:    4,
-							Resolvers:     1,
-							LogRouters:    -1,
-							RemoteLogs:    -1,
-						},
+						Logs:           4,
+						Proxies:        0,
+						CommitProxies:  4,
+						GrvProxies:     4,
+						Resolvers:      1,
+						LogRouters:     -1,
+						RemoteLogs:     -1,
 					}))
 				},
 			)
@@ -1281,12 +1247,10 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 				RedundancyMode: RedundancyModeDouble,
 				StorageEngine:  StorageEngineSSD,
 				UsableRegions:  1,
-				RoleCounts: RoleCounts{
-					Logs:          5,
-					Proxies:       1,
-					CommitProxies: 4,
-					GrvProxies:    2,
-				},
+				Logs:           5,
+				Proxies:        1,
+				CommitProxies:  4,
+				GrvProxies:     2,
 			}
 			// This check is not version dependent
 			Expect(configuration.AreSeparatedProxiesConfigured()).To(BeTrue())
@@ -1317,10 +1281,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 				RedundancyMode: RedundancyModeDouble,
 				StorageEngine:  StorageEngineSSD,
 				UsableRegions:  1,
-				RoleCounts: RoleCounts{
-					Logs:    5,
-					Proxies: 1,
-				},
+				Logs:           5,
+				Proxies:        1,
 			}
 			It("should be parsed correctly", func() {
 				Expect(
@@ -1339,11 +1301,9 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 				RedundancyMode: RedundancyModeDouble,
 				StorageEngine:  StorageEngineSSD,
 				UsableRegions:  1,
-				RoleCounts: RoleCounts{
-					Logs:          5,
-					CommitProxies: 2,
-					GrvProxies:    1,
-				},
+				Logs:           5,
+				CommitProxies:  2,
+				GrvProxies:     1,
 			}
 
 			It("should have separated proxies configured with FDB > 7.0.0", func() {
@@ -2765,8 +2725,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 	Context("Normalize cluster spec", func() {
 		When("log routers are missing", func() {
 			It("should set the correct value (-1) for log routers", func() {
-				spec := DatabaseConfiguration{}
-				spec.RemoteLogs = 9
+				spec := DatabaseConfiguration{
+					RemoteLogs: 9}
 				normalized := spec.NormalizeConfiguration(&FoundationDBCluster{})
 				Expect(normalized.LogRouters).To(Equal(-1))
 				Expect(normalized.RemoteLogs).To(Equal(9))
@@ -3178,9 +3138,7 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 	When("a process group is being removed", func() {
 		It("should remove the process group", func() {
 			cluster := &FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "sample-cluster",
-				},
+				Name: "sample-cluster",
 			}
 			Expect(cluster.ProcessGroupIsBeingRemoved("storage-1")).To(BeFalse())
 
@@ -3203,11 +3161,9 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 			BeforeEach(func() {
 				createCluster = func() *FoundationDBCluster {
 					return &FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:       "sample-cluster",
-							Namespace:  "default",
-							Generation: 2,
-						},
+						Name:       "sample-cluster",
+						Namespace:  "default",
+						Generation: 2,
 						Spec: FoundationDBClusterSpec{
 							Version:               "7.0.0",
 							DatabaseConfiguration: DatabaseConfiguration{},
@@ -3470,11 +3426,9 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 			BeforeEach(func() {
 				createCluster = func() *FoundationDBCluster {
 					return &FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:       "sample-cluster",
-							Namespace:  "default",
-							Generation: 2,
-						},
+						Name:       "sample-cluster",
+						Namespace:  "default",
+						Generation: 2,
 						Spec: FoundationDBClusterSpec{
 							Version:               Versions.Default.String(),
 							DatabaseConfiguration: DatabaseConfiguration{},
@@ -3742,24 +3696,18 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 					Processes: map[ProcessClass]ProcessSettings{
 						ProcessClassGeneral: {
 							PodTemplate: &corev1.PodTemplateSpec{
-								ObjectMeta: metav1.ObjectMeta{
-									Labels: map[string]string{"test-label": "label1"},
-								},
+								Labels: map[string]string{"test-label": "label1"},
 							},
 							CustomParameters: FoundationDBCustomParameters{"test_knob=value1"},
 						},
 						ProcessClassStorage: {
 							PodTemplate: &corev1.PodTemplateSpec{
-								ObjectMeta: metav1.ObjectMeta{
-									Labels: map[string]string{"test-label": "label2"},
-								},
+								Labels: map[string]string{"test-label": "label2"},
 							},
 						},
 						ProcessClassStateless: {
 							PodTemplate: &corev1.PodTemplateSpec{
-								ObjectMeta: metav1.ObjectMeta{
-									Labels: map[string]string{"test-label": "label3"},
-								},
+								Labels: map[string]string{"test-label": "label3"},
 							},
 						},
 					},
@@ -5397,10 +5345,8 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 									Spec: corev1.PodSpec{
 										Volumes: []corev1.Volume{{
 											Name: "credentials",
-											VolumeSource: corev1.VolumeSource{
-												Secret: &corev1.SecretVolumeSource{
-													SecretName: "my-secret",
-												},
+											Secret: &corev1.SecretVolumeSource{
+												SecretName: "my-secret",
 											},
 										}},
 									},
@@ -6014,9 +5960,7 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 		},
 		Entry("when the process group has no prefix",
 			&FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "testing-cluster",
-				},
+				Name: "testing-cluster",
 			},
 			&ProcessGroupStatus{
 				ProcessGroupID: "storage-1",
@@ -6025,9 +5969,7 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 			"testing-cluster-storage-1"),
 		Entry("when the process group has a prefix",
 			&FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "testing-cluster",
-				},
+				Name: "testing-cluster",
 			},
 			&ProcessGroupStatus{
 				ProcessGroupID: "this-is-my-fancy-prefix-storage-1",
@@ -6036,9 +5978,7 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 			"testing-cluster-storage-1"),
 		Entry("when the process group has no prefix and the process class has an underscore",
 			&FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "testing-cluster",
-				},
+				Name: "testing-cluster",
 			},
 			&ProcessGroupStatus{
 				ProcessGroupID: "cluster-controller-1",
@@ -6047,9 +5987,7 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 			"testing-cluster-cluster-controller-1"),
 		Entry("when the process group has a prefix and the process class has an underscore",
 			&FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "testing-cluster",
-				},
+				Name: "testing-cluster",
 			},
 			&ProcessGroupStatus{
 				ProcessGroupID: "this-is-my-fancy-prefix-cluster-controller-1",
