@@ -1793,6 +1793,33 @@ var _ = Describe("update_status", func() {
 	})
 
 	DescribeTable(
+		"when updating the monitor version in the status",
+		func(monitorVersion *string, expected func(*fdbv1beta2.FoundationDBCluster) string) {
+			cluster := internal.CreateDefaultCluster()
+			Expect(setupClusterForTest(cluster)).To(Succeed())
+			cluster.Spec.MainContainer.MonitorVersion = monitorVersion
+			Expect(k8sClient.Update(context.TODO(), cluster)).To(Succeed())
+
+			requeue := updateStatus{}.reconcile(
+				context.TODO(),
+				clusterReconciler,
+				cluster,
+				nil,
+				globalControllerLogger,
+			)
+			Expect(requeue).To(BeNil())
+
+			_, err := reloadCluster(cluster)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cluster.Status.MonitorVersion).To(Equal(expected(cluster)))
+		},
+		Entry("monitor version is set", new("7.3.63"),
+			func(_ *fdbv1beta2.FoundationDBCluster) string { return "7.3.63" }),
+		Entry("monitor version is not set", nil,
+			func(c *fdbv1beta2.FoundationDBCluster) string { return c.Spec.Version }),
+	)
+
+	DescribeTable(
 		"when getting the running version from the running processes",
 		func(versionMap map[string]int, fallback string, expected string) {
 			Expect(
