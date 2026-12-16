@@ -1237,7 +1237,8 @@ var _ = DescribeTable("file_security_context_changed",
 		&corev1.PodSpec{SecurityContext: &corev1.PodSecurityContext{
 			FSGroupChangePolicy: &[]corev1.PodFSGroupChangePolicy{corev1.FSGroupChangeAlways}[0]}},
 		&corev1.PodSpec{SecurityContext: &corev1.PodSecurityContext{
-			FSGroupChangePolicy: &[]corev1.PodFSGroupChangePolicy{corev1.FSGroupChangeOnRootMismatch}[0]}},
+			FSGroupChangePolicy: &[]corev1.PodFSGroupChangePolicy{corev1.FSGroupChangeOnRootMismatch}[0],
+		}},
 		true,
 	),
 	Entry("nothing is changed, empty settings",

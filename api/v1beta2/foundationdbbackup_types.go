@@ -769,7 +769,3 @@ func (configuration *BlobStoreConfiguration) BucketName() string {
 
 	return "fdb-backups"
 }
-
-func init() {
-	SchemeBuilder.Register(&FoundationDBBackup{}, &FoundationDBBackupList{})
-}
