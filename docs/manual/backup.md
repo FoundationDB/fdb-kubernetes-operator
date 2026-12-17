@@ -257,7 +257,7 @@ You will need to expose the password or account key for the object store account
 
 ## Configuring additional URL parameters
 
-FoundationDB supports [URL parameters](https://apple.github.io/foundationdb/backups.html#backup-urls) those can be specified as a `map[string]string` in the `blobStoreConfiguration`.
+FoundationDB supports [URL parameters](https://apple.github.io/foundationdb/backups.html#backup-urls) those can be specified as a list of `key=value` strings in the `urlParameters` field of the `blobStoreConfiguration`.
 
 If you want to disable the secure connection e.g. for testing you can set the `secure_connection` to `0`:
 
@@ -274,6 +274,25 @@ spec:
     urlParameters:
     - "secure_connection=0"
 ```
+
+### How URL parameters are handled
+
+* **Values are passed verbatim.** The operator doesn't percent-encode the parameters, because FoundationDB doesn't URL-decode them and reports the URL back unchanged. Only the first `=` splits the key from the value, so a value can contain further `=` characters.
+* **Unsupported characters are rejected.** A value must not contain `&`, `#` or whitespace, as those would change the structure of the URL. The operator returns an error when it builds the URL.
+* **`header` can be repeated.** Custom headers use the format `header=<name>:<value>` and each entry is added to the URL in the order it is defined. FoundationDB sends different header names as separate headers and joins repeated values of the same name with a comma:
+
+  ```yaml
+  urlParameters:
+  - "secure_connection=1"
+  - "header=x-amz-storage-class:STANDARD_IA"
+  - "header=x-amz-meta-team:storage"
+  ```
+
+* **All other parameters use the last value.** If a parameter other than `header` is set multiple times, only the last value is used and the operator logs a message with the duplicated parameter names.
+* **`bucket` is not allowed.** Set the bucket with `blobStoreConfiguration.bucket`. A `bucket=` entry in `urlParameters` is rejected by validation.
+* **The URL is generated deterministically.** The operator sorts the parameters by name (repeated `header` entries keep their order), so the order of different parameters in the spec doesn't change the URL. The operator compares the generated URL with the URL FoundationDB reports for the running backup and runs `fdbbackup modify` if they differ, e.g. when the backup was started with a different URL.
+
+If you changed `urlParameters` of a running continuous backup, the operator runs `fdbbackup modify` to apply the new URL. One-time backups are never modified, as `fdbbackup modify` only supports continuous backups.
 
 ## Configuring the Operator
 

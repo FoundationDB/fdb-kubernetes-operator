@@ -21,13 +21,15 @@
 package v1beta2
 
 import (
+	"fmt"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:shortName=fdbrestore
 // +kubebuilder:subresource:status
-// +kubebuilder:metadata:annotations="foundationdb.org/release=v2.40.0"
+// +kubebuilder:metadata:annotations="foundationdb.org/release=v2.41.0"
 // +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp"
 // +kubebuilder:printcolumn:name="State",type=string,JSONPath=`.status.state`
 // +kubebuilder:storageversion
@@ -134,6 +136,10 @@ func (restore *FoundationDBRestore) BackupName() string {
 
 // BackupURL gets the destination url of the backup.
 func (restore *FoundationDBRestore) BackupURL() (string, error) {
+	if restore.Spec.BlobStoreConfiguration == nil {
+		return "", fmt.Errorf("blobStoreConfiguration is missing for restore")
+	}
+
 	return restore.Spec.BlobStoreConfiguration.getURL(
 		restore.BackupName(),
 		restore.Spec.BlobStoreConfiguration.BucketName(),

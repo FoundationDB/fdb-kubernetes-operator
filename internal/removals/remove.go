@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"slices"
 
 	"k8s.io/utils/ptr"
 
@@ -142,7 +143,11 @@ func GetRemainingMap(
 	status *fdbv1beta2.FoundationDBStatus,
 	minRecoverySeconds float64,
 ) (map[string]bool, error) {
-	remainingMap, addresses := getAddressesToValidateBeforeRemoval(logger, cluster, status)
+	remainingMap, addresses, processClasses := getAddressesToValidateBeforeRemoval(
+		logger,
+		cluster,
+		status,
+	)
 	if len(addresses) == 0 {
 		return nil, nil
 	}
@@ -151,6 +156,17 @@ func GetRemainingMap(
 	// and processes that are currently missing from the machine-readable status. If it's not safe to run the exclude command
 	// we will block all further checks and assume that those processes are not yet excluded. This should reduce the risk
 	// of successive recoveries because of the exclusion call.
+	// If only stateless process groups have to be validated, we cap the minimum time since the last recovery. This is
+	// done to not block the removal of stateless processes for too long, e.g. when the degraded fault tolerance or a
+	// recent recovery is caused by the process that should be removed. Stateless exclusions don't require any data
+	// movement, but excluding a process that runs a transaction system role (e.g. a proxy or resolver) can still trigger
+	// a recovery, so we don't skip the check completely. The maximum number of active generations enforced by the
+	// default safety checks only protects against a cluster that is already struggling to recover, it doesn't limit
+	// the recovery frequency of a healthy cluster.
+	if fdbv1beta2.AllStateless(slices.Values(processClasses)) {
+		minRecoverySeconds = MinimumRecoveryTimeForStatelessExclusion(minRecoverySeconds)
+	}
+
 	err := fdbstatus.CanSafelyExcludeProcessesWithRecoveryState(cluster, status, minRecoverySeconds)
 	if err != nil {
 		return nil, err
@@ -179,12 +195,13 @@ func getAddressesToValidateBeforeRemoval(
 	logger logr.Logger,
 	cluster *fdbv1beta2.FoundationDBCluster,
 	status *fdbv1beta2.FoundationDBStatus,
-) (map[string]bool, []fdbv1beta2.ProcessAddress) {
+) (map[string]bool, []fdbv1beta2.ProcessAddress, []fdbv1beta2.ProcessClass) {
 	// If status is nil, processGroupIDsInStatus returns nil and every marked-for-removal
 	// process group will fail the presence check below — meaning all entries get re-validated
 	// via the missingInStatus path in CanSafelyRemoveFromStatus.
 	processGroupsInStatus := processGroupIDsInStatus(cluster, status)
 	addresses := make([]fdbv1beta2.ProcessAddress, 0, len(cluster.Status.ProcessGroups))
+	processClasses := make([]fdbv1beta2.ProcessClass, 0, len(cluster.Status.ProcessGroups))
 	for _, processGroup := range cluster.Status.ProcessGroups {
 		if !processGroup.IsMarkedForRemoval() {
 			continue
@@ -202,6 +219,9 @@ func getAddressesToValidateBeforeRemoval(
 				processGroup.ProcessGroupID,
 			)
 		}
+
+		// This process group has to be validated, so its process class is relevant for the safety checks.
+		processClasses = append(processClasses, processGroup.ProcessClass)
 
 		// If we use localities for exclusions we don't have to care about the addresses.
 		if cluster.UseLocalitiesForExclusion() {
@@ -253,7 +273,7 @@ func getAddressesToValidateBeforeRemoval(
 	}
 
 	if len(addresses) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	remainingMap := make(map[string]bool, len(addresses))
@@ -261,7 +281,7 @@ func getAddressesToValidateBeforeRemoval(
 		remainingMap[address.String()] = false
 	}
 
-	return remainingMap, addresses
+	return remainingMap, addresses, processClasses
 }
 
 // ipReusedByOtherProcessGroup returns true if the machine-readable status contains a process with the provided IP
@@ -339,4 +359,14 @@ func RemovalAllowed(lastDeletion int64, currentTimestamp int64, waitTime int) (i
 	}
 
 	return 0, true
+}
+
+// MaxMinimumRecoveryTimeForStatelessExclusion is the upper limit in seconds for the minimum time since the last
+// recovery that is required before stateless processes are excluded.
+const MaxMinimumRecoveryTimeForStatelessExclusion = 30.0
+
+// MinimumRecoveryTimeForStatelessExclusion returns the minimum time in seconds since the last recovery that is required
+// before stateless processes are excluded. The configured value is capped at MaxMinimumRecoveryTimeForStatelessExclusion.
+func MinimumRecoveryTimeForStatelessExclusion(configured float64) float64 {
+	return min(configured, MaxMinimumRecoveryTimeForStatelessExclusion)
 }
