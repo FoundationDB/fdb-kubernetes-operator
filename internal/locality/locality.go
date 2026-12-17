@@ -199,6 +199,30 @@ type ProcessSelectionConstraint struct {
 	HardLimits map[string]int
 }
 
+// usesDataHalls returns true if the cluster runs in three_data_hall mode or its fallback.
+func usesDataHalls(cluster *fdbv1beta2.FoundationDBCluster) bool {
+	mode := cluster.Spec.DatabaseConfiguration.RedundancyMode
+	return mode == fdbv1beta2.RedundancyModeThreeDataHall ||
+		mode == fdbv1beta2.RedundancyModeThreeDataHallFallback
+}
+
+// ShrinkSelectionConstraint returns the constraint for choosing the processes that remain
+// after a shrink. With data halls, the data hall comes first so that the remaining processes
+// stay balanced across the data halls. Otherwise it returns the default constraint.
+func ShrinkSelectionConstraint(cluster *fdbv1beta2.FoundationDBCluster) ProcessSelectionConstraint {
+	if !usesDataHalls(cluster) {
+		return ProcessSelectionConstraint{}
+	}
+
+	return ProcessSelectionConstraint{
+		Fields: []string{
+			fdbv1beta2.FDBLocalityDataHallKey,
+			fdbv1beta2.FDBLocalityZoneIDKey,
+			fdbv1beta2.FDBLocalityDCIDKey,
+		},
+	}
+}
+
 // ChooseDistributedProcesses recruits a maximally well-distributed set of processes from a set of potential candidates.
 func ChooseDistributedProcesses(
 	cluster *fdbv1beta2.FoundationDBCluster,
@@ -214,8 +238,7 @@ func ChooseDistributedProcesses(
 	fields := constraint.Fields
 	if len(fields) == 0 {
 		fields = []string{fdbv1beta2.FDBLocalityZoneIDKey}
-		if (cluster.Spec.DatabaseConfiguration.RedundancyMode == fdbv1beta2.RedundancyModeThreeDataHall) ||
-			(cluster.Spec.DatabaseConfiguration.RedundancyMode == fdbv1beta2.RedundancyModeThreeDataHallFallback) {
+		if usesDataHalls(cluster) {
 			fields = append(fields, fdbv1beta2.FDBLocalityDataHallKey)
 		}
 		fields = append(fields, fdbv1beta2.FDBLocalityDCIDKey)

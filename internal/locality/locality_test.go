@@ -1497,6 +1497,38 @@ var _ = Describe("Localities", func() {
 		),
 	)
 
+	DescribeTable("ShrinkSelectionConstraint",
+		func(mode fdbv1beta2.RedundancyMode, expected ProcessSelectionConstraint) {
+			cluster := &fdbv1beta2.FoundationDBCluster{}
+			cluster.Spec.DatabaseConfiguration.RedundancyMode = mode
+			Expect(ShrinkSelectionConstraint(cluster)).To(Equal(expected))
+		},
+		Entry("double redundancy uses the default constraint",
+			fdbv1beta2.RedundancyModeDouble,
+			ProcessSelectionConstraint{},
+		),
+		Entry("three_data_hall puts the data hall first",
+			fdbv1beta2.RedundancyModeThreeDataHall,
+			ProcessSelectionConstraint{
+				Fields: []string{
+					fdbv1beta2.FDBLocalityDataHallKey,
+					fdbv1beta2.FDBLocalityZoneIDKey,
+					fdbv1beta2.FDBLocalityDCIDKey,
+				},
+			},
+		),
+		Entry("three_data_hall_fallback puts the data hall first",
+			fdbv1beta2.RedundancyModeThreeDataHallFallback,
+			ProcessSelectionConstraint{
+				Fields: []string{
+					fdbv1beta2.FDBLocalityDataHallKey,
+					fdbv1beta2.FDBLocalityZoneIDKey,
+					fdbv1beta2.FDBLocalityDCIDKey,
+				},
+			},
+		),
+	)
+
 	Describe("checkCoordinatorValidity", func() {
 		var status *fdbv1beta2.FoundationDBStatus
 		var coordinatorStatus map[string]bool
