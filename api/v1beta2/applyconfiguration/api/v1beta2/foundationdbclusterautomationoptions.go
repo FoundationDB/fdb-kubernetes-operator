@@ -58,6 +58,11 @@ type FoundationDBClusterAutomationOptionsApplyConfiguration struct {
 	// set to 5 and we have 4 ongoing replacements (process groups marked with remove but not excluded) the
 	// operator is allowed to replace on further process group.
 	MaxConcurrentReplacements *int `json:"maxConcurrentReplacements,omitempty"`
+	// MaxSurplusProcessGroups limits allocations per processCounts class to the desired count plus its allowance;
+	// omitted classes are unlimited and every group counts until its status entry is retired.
+	// Zero allows no surplus and is invalid with zero desired fault tolerance or a podUpdateStrategy that replaces the class.
+	// See https://github.com/FoundationDB/fdb-kubernetes-operator/blob/main/docs/manual/replacements_and_deletions.md#limiting-retained-process-groups.
+	MaxSurplusProcessGroups map[apiv1beta2.ProcessClass]apiv1beta2.ProcessGroupSurplusLimit `json:"maxSurplusProcessGroups,omitempty"`
 	// DeletionMode defines the deletion mode for this cluster. This can be
 	// PodUpdateModeNone, PodUpdateModeAll, PodUpdateModeZone or PodUpdateModeProcessGroup. The
 	// DeletionMode defines how Pods are deleted in order to update them.
@@ -192,6 +197,20 @@ func (b *FoundationDBClusterAutomationOptionsApplyConfiguration) WithFailedPodDu
 // If called multiple times, the MaxConcurrentReplacements field is set to the value of the last call.
 func (b *FoundationDBClusterAutomationOptionsApplyConfiguration) WithMaxConcurrentReplacements(value int) *FoundationDBClusterAutomationOptionsApplyConfiguration {
 	b.MaxConcurrentReplacements = &value
+	return b
+}
+
+// WithMaxSurplusProcessGroups puts the entries into the MaxSurplusProcessGroups field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, the entries provided by each call will be put on the MaxSurplusProcessGroups field,
+// overwriting an existing map entries in MaxSurplusProcessGroups field with the same key.
+func (b *FoundationDBClusterAutomationOptionsApplyConfiguration) WithMaxSurplusProcessGroups(entries map[apiv1beta2.ProcessClass]apiv1beta2.ProcessGroupSurplusLimit) *FoundationDBClusterAutomationOptionsApplyConfiguration {
+	if b.MaxSurplusProcessGroups == nil && len(entries) > 0 {
+		b.MaxSurplusProcessGroups = make(map[apiv1beta2.ProcessClass]apiv1beta2.ProcessGroupSurplusLimit, len(entries))
+	}
+	for k, v := range entries {
+		b.MaxSurplusProcessGroups[k] = v
+	}
 	return b
 }
 

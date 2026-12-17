@@ -113,6 +113,20 @@ spec:
                   maxConcurrentReplacements:
                     minimum: 0
                     type: integer
+                  maxSurplusProcessGroups:
+                    additionalProperties:
+                      minimum: 0
+                      type: integer
+                    maxProperties: 20
+                    type: object
+                    x-kubernetes-validations:
+                    - message: maxSurplusProcessGroups keys must be supported processCounts
+                        classes
+                      rule: self.all(k, k in ['unset', 'storage', 'transaction', 'resolution',
+                        'tester', 'test', 'proxy', 'commit_proxy', 'grv_proxy', 'master',
+                        'stateless', 'log', 'cluster_controller', 'router', 'fast_restore',
+                        'data_distributor', 'coordinator', 'ratekeeper', 'storage_cache',
+                        'backup'])
                   podUpdateStrategy:
                     default: ReplaceTransactionSystem
                     enum:
@@ -185,6 +199,14 @@ spec:
                   waitBetweenRemovalsSeconds:
                     type: integer
                 type: object
+                x-kubernetes-validations:
+                - message: maxSurplusProcessGroups must be positive for process classes
+                    replaced by podUpdateStrategy
+                  rule: '!has(self.maxSurplusProcessGroups) || self.maxSurplusProcessGroups.all(k,
+                    self.maxSurplusProcessGroups[k] != 0 || (has(self.podUpdateStrategy)
+                    && self.podUpdateStrategy == ''Delete'') || (k == ''storage''
+                    && (!has(self.podUpdateStrategy) || self.podUpdateStrategy !=
+                    ''Replace'')))'
               buggify:
                 properties:
                   blockRemoval:
@@ -4681,6 +4703,15 @@ spec:
             required:
             - version
             type: object
+            x-kubernetes-validations:
+            - message: maxSurplusProcessGroups must be positive when desired fault
+                tolerance is zero
+              rule: '!has(self.automationOptions) || !has(self.automationOptions.maxSurplusProcessGroups)
+                || !has(self.databaseConfiguration) || !has(self.databaseConfiguration.redundancy_mode)
+                || size(self.databaseConfiguration.redundancy_mode) == 0 || self.databaseConfiguration.redundancy_mode
+                in [''double'', ''triple'', ''three_data_hall'', ''three_data_hall_fallback'']
+                || self.automationOptions.maxSurplusProcessGroups.all(k, self.automationOptions.maxSurplusProcessGroups[k]
+                != 0)'
           status:
             properties:
               configured:
