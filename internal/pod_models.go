@@ -477,16 +477,16 @@ func configureVolumesForContainers(
 		volumes = append(
 			volumes,
 			corev1.Volume{
-				Name:         "shared-binaries",
-				VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+				Name:     "shared-binaries",
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
 			},
 		)
 	} else {
 		volumes = append(
 			volumes,
 			corev1.Volume{
-				Name:         "dynamic-conf",
-				VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+				Name:     "dynamic-conf",
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
 			},
 		)
 	}
@@ -494,16 +494,14 @@ func configureVolumesForContainers(
 		volumes,
 		corev1.Volume{
 			Name: "config-map",
-			VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-				LocalObjectReference: corev1.LocalObjectReference{
-					Name: getConfigMapName(cluster.Name),
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name:  getConfigMapName(cluster.Name),
 				Items: configMapItems,
-			}},
+			},
 		},
 		corev1.Volume{
-			Name:         "fdb-trace-logs",
-			VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+			Name:     "fdb-trace-logs",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 	)
 
@@ -966,10 +964,8 @@ func configureSidecarContainer(
 				// We can't use a HTTP handler here since the server
 				// requires a client certificate
 				container.LivenessProbe = &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						TCPSocket: &corev1.TCPSocketAction{
-							Port: intstr.IntOrString{IntVal: 8080},
-						},
+					TCPSocket: &corev1.TCPSocketAction{
+						Port: intstr.IntOrString{IntVal: 8080},
 					},
 					TimeoutSeconds:   1,
 					PeriodSeconds:    30,
@@ -980,10 +976,8 @@ func configureSidecarContainer(
 			if cluster.GetSidecarContainerEnableReadinessProbe() &&
 				container.ReadinessProbe == nil {
 				container.ReadinessProbe = &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						TCPSocket: &corev1.TCPSocketAction{
-							Port: intstr.IntOrString{IntVal: 8080},
-						},
+					TCPSocket: &corev1.TCPSocketAction{
+						Port: intstr.IntOrString{IntVal: 8080},
 					},
 				}
 			}
@@ -1272,12 +1266,10 @@ func GetBackupDeployment(backup *fdbv1beta2.FoundationDBBackup) (*appsv1.Deploym
 	}
 
 	deployment := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace:   backup.Namespace,
-			Name:        GetBackupDeploymentName(backup),
-			Annotations: map[string]string{},
-			Labels:      map[string]string{},
-		},
+		Namespace:   backup.Namespace,
+		Name:        GetBackupDeploymentName(backup),
+		Annotations: map[string]string{},
+		Labels:      map[string]string{},
 	}
 	deployment.Spec.Replicas = &agentCount
 	deployment.OwnerReferences = BuildOwnerReference(backup.TypeMeta, backup.ObjectMeta)
@@ -1470,27 +1462,21 @@ func GetBackupDeployment(backup *fdbv1beta2.FoundationDBBackup) (*appsv1.Deploym
 
 	podTemplate.Spec.Volumes = append(podTemplate.Spec.Volumes,
 		corev1.Volume{
-			Name: "logs",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "logs",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		corev1.Volume{
-			Name: "dynamic-conf",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "dynamic-conf",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		corev1.Volume{
 			Name: "config-map",
-			VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-				LocalObjectReference: corev1.LocalObjectReference{
-					Name: getConfigMapName(backup.Spec.ClusterName),
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: getConfigMapName(backup.Spec.ClusterName),
 				Items: []corev1.KeyToPath{
 					{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 				},
-			}},
+			},
 		},
 	)
 

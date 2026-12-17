@@ -28,7 +28,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/cli-runtime/pkg/genericiooptions"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -281,54 +280,48 @@ var _ = Describe("[plugin] cordon command", func() {
 func createPods(clusterName string, namespace string) error {
 	pods := []corev1.Pod{
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("%s-%s-1", clusterName, fdbv1beta2.ProcessClassStorage),
-				Namespace: namespace,
-				Labels: map[string]string{
-					fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
-					fdbv1beta2.FDBClusterLabel:      clusterName,
-					fdbv1beta2.FDBProcessGroupIDLabel: fmt.Sprintf(
-						"%s-%s-1",
-						clusterName,
-						fdbv1beta2.ProcessClassStorage,
-					),
-				},
+			Name:      fmt.Sprintf("%s-%s-1", clusterName, fdbv1beta2.ProcessClassStorage),
+			Namespace: namespace,
+			Labels: map[string]string{
+				fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
+				fdbv1beta2.FDBClusterLabel:      clusterName,
+				fdbv1beta2.FDBProcessGroupIDLabel: fmt.Sprintf(
+					"%s-%s-1",
+					clusterName,
+					fdbv1beta2.ProcessClassStorage,
+				),
 			},
 			Spec: corev1.PodSpec{
 				NodeName: "node-1",
 			},
 		},
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("%s-%s-2", clusterName, fdbv1beta2.ProcessClassStorage),
-				Namespace: namespace,
-				Labels: map[string]string{
-					fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
-					fdbv1beta2.FDBClusterLabel:      clusterName,
-					fdbv1beta2.FDBProcessGroupIDLabel: fmt.Sprintf(
-						"%s-%s-2",
-						clusterName,
-						fdbv1beta2.ProcessClassStorage,
-					),
-				},
+			Name:      fmt.Sprintf("%s-%s-2", clusterName, fdbv1beta2.ProcessClassStorage),
+			Namespace: namespace,
+			Labels: map[string]string{
+				fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
+				fdbv1beta2.FDBClusterLabel:      clusterName,
+				fdbv1beta2.FDBProcessGroupIDLabel: fmt.Sprintf(
+					"%s-%s-2",
+					clusterName,
+					fdbv1beta2.ProcessClassStorage,
+				),
 			},
 			Spec: corev1.PodSpec{
 				NodeName: "node-2",
 			},
 		},
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("%s-%s-3", clusterName, fdbv1beta2.ProcessClassStateless),
-				Namespace: namespace,
-				Labels: map[string]string{
-					fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStateless),
-					fdbv1beta2.FDBClusterLabel:      clusterName,
-					fdbv1beta2.FDBProcessGroupIDLabel: fmt.Sprintf(
-						"%s-%s-3",
-						clusterName,
-						fdbv1beta2.ProcessClassStateless,
-					),
-				},
+			Name:      fmt.Sprintf("%s-%s-3", clusterName, fdbv1beta2.ProcessClassStateless),
+			Namespace: namespace,
+			Labels: map[string]string{
+				fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStateless),
+				fdbv1beta2.FDBClusterLabel:      clusterName,
+				fdbv1beta2.FDBProcessGroupIDLabel: fmt.Sprintf(
+					"%s-%s-3",
+					clusterName,
+					fdbv1beta2.ProcessClassStateless,
+				),
 			},
 			Spec: corev1.PodSpec{
 				NodeName: "node-3",

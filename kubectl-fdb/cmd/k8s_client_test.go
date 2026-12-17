@@ -41,10 +41,8 @@ var _ = Describe("[plugin] using the Kubernetes client", func() {
 	When("fetching processes with conditions", func() {
 		BeforeEach(func() {
 			cluster = &fdbv1beta2.FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      clusterName,
-					Namespace: namespace,
-				},
+				Name:      clusterName,
+				Namespace: namespace,
 				Spec: fdbv1beta2.FoundationDBClusterSpec{
 					ProcessCounts: fdbv1beta2.ProcessCounts{
 						Storage: 1,
@@ -98,64 +96,56 @@ var _ = Describe("[plugin] using the Kubernetes client", func() {
 
 			pods := []corev1.Pod{
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "storage-1",
-						Namespace: namespace,
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: string(
-								fdbv1beta2.ProcessClassStorage,
-							),
-							fdbv1beta2.FDBClusterLabel:        clusterName,
-							fdbv1beta2.FDBProcessGroupIDLabel: "storage-1",
-						},
+					Name:      "storage-1",
+					Namespace: namespace,
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: string(
+							fdbv1beta2.ProcessClassStorage,
+						),
+						fdbv1beta2.FDBClusterLabel:        clusterName,
+						fdbv1beta2.FDBProcessGroupIDLabel: "storage-1",
 					},
 					Status: corev1.PodStatus{
 						Phase: corev1.PodRunning,
 					},
 				},
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "storage-2",
-						Namespace: namespace,
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: string(
-								fdbv1beta2.ProcessClassStorage,
-							),
-							fdbv1beta2.FDBClusterLabel:        clusterName,
-							fdbv1beta2.FDBProcessGroupIDLabel: "storage-2",
-						},
+					Name:      "storage-2",
+					Namespace: namespace,
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: string(
+							fdbv1beta2.ProcessClassStorage,
+						),
+						fdbv1beta2.FDBClusterLabel:        clusterName,
+						fdbv1beta2.FDBProcessGroupIDLabel: "storage-2",
 					},
 					Status: corev1.PodStatus{
 						Phase: corev1.PodRunning,
 					},
 				},
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "stateless-3",
-						Namespace: namespace,
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: string(
-								fdbv1beta2.ProcessClassStorage,
-							),
-							fdbv1beta2.FDBClusterLabel:        clusterName,
-							fdbv1beta2.FDBProcessGroupIDLabel: "stateless-3",
-						},
+					Name:      "stateless-3",
+					Namespace: namespace,
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: string(
+							fdbv1beta2.ProcessClassStorage,
+						),
+						fdbv1beta2.FDBClusterLabel:        clusterName,
+						fdbv1beta2.FDBProcessGroupIDLabel: "stateless-3",
 					},
 					Status: corev1.PodStatus{
 						Phase: corev1.PodFailed,
 					},
 				},
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "instance-4",
-						Namespace: namespace,
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: string(
-								fdbv1beta2.ProcessClassStorage,
-							),
-							fdbv1beta2.FDBClusterLabel:        clusterName,
-							fdbv1beta2.FDBProcessGroupIDLabel: "instance-4",
-						},
+					Name:      "instance-4",
+					Namespace: namespace,
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: string(
+							fdbv1beta2.ProcessClassStorage,
+						),
+						fdbv1beta2.FDBClusterLabel:        clusterName,
+						fdbv1beta2.FDBProcessGroupIDLabel: "instance-4",
 					},
 					Status: corev1.PodStatus{
 						Phase: corev1.PodRunning,
@@ -285,10 +275,8 @@ var _ = Describe("[plugin] using the Kubernetes client", func() {
 		When("the cluster has a prefix", func() {
 			BeforeEach(func() {
 				cluster = &fdbv1beta2.FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      clusterName,
-						Namespace: namespace,
-					},
+					Name:      clusterName,
+					Namespace: namespace,
 					Spec: fdbv1beta2.FoundationDBClusterSpec{
 						ProcessGroupIDPrefix: "test",
 						ProcessCounts: fdbv1beta2.ProcessCounts{

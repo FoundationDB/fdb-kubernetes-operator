@@ -41,7 +41,6 @@ import (
 	"golang.org/x/sync/errgroup"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sTypes "k8s.io/apimachinery/pkg/types"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -659,10 +658,8 @@ var _ = Describe("Operator HA Upgrades", Label("e2e", "pr"), func() {
 			// Create Quota to limit the additional Pods that can be created to 1, the actual value here is 3, because we run
 			// 2 Operator Pods.
 			Expect(factory.CreateIfAbsent(ctx, &corev1.ResourceQuota{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "testing-quota",
-					Namespace: fdbCluster.GetPrimarySatellite().Namespace(),
-				},
+				Name:      "testing-quota",
+				Namespace: fdbCluster.GetPrimarySatellite().Namespace(),
 				Spec: corev1.ResourceQuotaSpec{
 					Hard: corev1.ResourceList{
 						"count/pods": resource.MustParse(strconv.Itoa(processCounts.Total() + 3)),

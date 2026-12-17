@@ -24,7 +24,6 @@ import (
 	"context"
 
 	chaosmesh "github.com/FoundationDB/fdb-kubernetes-operator/v2/e2e/chaos-mesh/api/v1alpha1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // InjectHTTPClientChaosWrongResultFdbMonitorConf  this method can be used to simulate a bad response from the operator to the sidecar. Currently this method returns as body the value "wrong"
@@ -36,11 +35,9 @@ func (factory *Factory) InjectHTTPClientChaosWrongResultFdbMonitorConf(
 ) *ChaosMeshExperiment {
 	return factory.CreateExperiment(ctx,
 		&chaosmesh.HTTPChaos{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      factory.RandStringRunes(32),
-				Namespace: factory.GetChaosNamespace(),
-				Labels:    factory.GetDefaultLabels(),
-			},
+			Name:      factory.RandStringRunes(32),
+			Namespace: factory.GetChaosNamespace(),
+			Labels:    factory.GetDefaultLabels(),
 			Spec: chaosmesh.HTTPChaosSpec{
 				Target:   chaosmesh.PodHttpResponse,
 				Duration: new(ChaosDurationForever),
