@@ -101,10 +101,6 @@ var (
 	MaxProcessGroupIDNum = 99999
 )
 
-func init() {
-	SchemeBuilder.Register(&FoundationDBCluster{}, &FoundationDBClusterList{})
-}
-
 // FoundationDBClusterSpec defines the desired state of a cluster.
 type FoundationDBClusterSpec struct {
 	// Version defines the version of FoundationDB the cluster should run.

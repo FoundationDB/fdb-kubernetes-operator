@@ -29,17 +29,17 @@ GOBIN=$(shell go env GOBIN)
 endif
 
 # Dependencies to fetch through `go`
-CONTROLLER_GEN_PKG?=sigs.k8s.io/controller-tools/cmd/controller-gen@v0.20.1
+CONTROLLER_GEN_PKG?=sigs.k8s.io/controller-tools/cmd/controller-gen@v0.23.0
 CONTROLLER_GEN=$(GOBIN)/controller-gen
 KUSTOMIZE_PKG?=sigs.k8s.io/kustomize/kustomize/v4@v4.5.2
 KUSTOMIZE=$(GOBIN)/kustomize
-GOLANGCI_LINT_PKG=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
+GOLANGCI_LINT_PKG=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 GOLANGCI_LINT=$(GOBIN)/golangci-lint
-GORELEASER_PKG=github.com/goreleaser/goreleaser/v2@v2.10.2
+GORELEASER_PKG=github.com/goreleaser/goreleaser/v2@v2.20.6
 GORELEASER=$(GOBIN)/goreleaser
-GO_LINES_PKG=github.com/golangci/golines@v0.14.0
+GO_LINES_PKG=github.com/golangci/golines@v0.16.1
 GO_LINES=$(GOBIN)/golines
-GO_IMPORTS_PKG=golang.org/x/tools/cmd/goimports@v0.34.0
+GO_IMPORTS_PKG=golang.org/x/tools/cmd/goimports@v0.54.0
 GO_IMPORTS=$(GOBIN)/goimports
 GO_VULN_CHECK_PKG=golang.org/x/vuln/cmd/govulncheck@latest
 GO_VULN_CHECK=$(GOBIN)/govulncheck

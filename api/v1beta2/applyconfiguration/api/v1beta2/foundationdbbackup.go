@@ -3,8 +3,11 @@
 package v1beta2
 
 import (
+	apiv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
+	internal "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2/applyconfiguration/internal"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	types "k8s.io/apimachinery/pkg/types"
+	managedfields "k8s.io/apimachinery/pkg/util/managedfields"
 	v1 "k8s.io/client-go/applyconfigurations/meta/v1"
 )
 
@@ -13,7 +16,7 @@ import (
 //
 // FoundationDBBackup is the Schema for the foundationdbbackups API
 type FoundationDBBackupApplyConfiguration struct {
-	v1.TypeMetaApplyConfiguration    `json:",inline"`
+	v1.TypeMetaApplyConfiguration    `json:""`
 	*v1.ObjectMetaApplyConfiguration `json:"metadata,omitempty"`
 	Spec                             *FoundationDBBackupSpecApplyConfiguration   `json:"spec,omitempty"`
 	Status                           *FoundationDBBackupStatusApplyConfiguration `json:"status,omitempty"`
@@ -28,6 +31,47 @@ func FoundationDBBackup(name, namespace string) *FoundationDBBackupApplyConfigur
 	b.WithKind("FoundationDBBackup")
 	b.WithAPIVersion("apps.foundationdb.org/v1beta2")
 	return b
+}
+
+// ExtractFoundationDBBackupFrom extracts the applied configuration owned by fieldManager from
+// foundationDBBackup for the specified subresource. Pass an empty string for subresource to extract
+// the main resource. Common subresources include "status", "scale", etc.
+// foundationDBBackup must be a unmodified FoundationDBBackup API object that was retrieved from the Kubernetes API.
+// ExtractFoundationDBBackupFrom provides a way to perform a extract/modify-in-place/apply workflow.
+// Note that an extracted apply configuration will contain fewer fields than what the fieldManager previously
+// applied if another fieldManager has updated or force applied any of the previously applied fields.
+func ExtractFoundationDBBackupFrom(foundationDBBackup *apiv1beta2.FoundationDBBackup, fieldManager string, subresource string) (*FoundationDBBackupApplyConfiguration, error) {
+	b := &FoundationDBBackupApplyConfiguration{}
+	err := managedfields.ExtractInto(foundationDBBackup, internal.Parser().Type("com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBBackup"), fieldManager, b, subresource)
+	if err != nil {
+		return nil, err
+	}
+	b.WithName(foundationDBBackup.Name)
+	b.WithNamespace(foundationDBBackup.Namespace)
+
+	b.WithKind("FoundationDBBackup")
+	b.WithAPIVersion("apps.foundationdb.org/v1beta2")
+	return b, nil
+}
+
+// ExtractFoundationDBBackup extracts the applied configuration owned by fieldManager from
+// foundationDBBackup. If no managedFields are found in foundationDBBackup for fieldManager, a
+// FoundationDBBackupApplyConfiguration is returned with only the Name, Namespace (if applicable),
+// APIVersion and Kind populated. It is possible that no managed fields were found for because other
+// field managers have taken ownership of all the fields previously owned by fieldManager, or because
+// the fieldManager never owned fields any fields.
+// foundationDBBackup must be a unmodified FoundationDBBackup API object that was retrieved from the Kubernetes API.
+// ExtractFoundationDBBackup provides a way to perform a extract/modify-in-place/apply workflow.
+// Note that an extracted apply configuration will contain fewer fields than what the fieldManager previously
+// applied if another fieldManager has updated or force applied any of the previously applied fields.
+func ExtractFoundationDBBackup(foundationDBBackup *apiv1beta2.FoundationDBBackup, fieldManager string) (*FoundationDBBackupApplyConfiguration, error) {
+	return ExtractFoundationDBBackupFrom(foundationDBBackup, fieldManager, "")
+}
+
+// ExtractFoundationDBBackupStatus extracts the applied configuration owned by fieldManager from
+// foundationDBBackup for the status subresource.
+func ExtractFoundationDBBackupStatus(foundationDBBackup *apiv1beta2.FoundationDBBackup, fieldManager string) (*FoundationDBBackupApplyConfiguration, error) {
+	return ExtractFoundationDBBackupFrom(foundationDBBackup, fieldManager, "status")
 }
 
 func (b FoundationDBBackupApplyConfiguration) IsApplyConfiguration() {}

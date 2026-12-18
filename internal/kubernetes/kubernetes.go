@@ -38,6 +38,7 @@ import (
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/kubectl/pkg/cmd/exec"
 	"k8s.io/kubectl/pkg/scheme"
+	"k8s.io/kubectl/pkg/util/term"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 )
@@ -102,7 +103,9 @@ func ExecuteCommandRaw(
 	var sizeQueue remotecommand.TerminalSizeQueue
 	if t.Raw {
 		// this call spawns a goroutine to monitor/update the terminal size
-		sizeQueue = t.MonitorSize(t.GetSize())
+		if queue := t.MonitorSize(t.GetSize()); queue != nil {
+			sizeQueue = terminalSizeQueueAdapter{queue: queue}
+		}
 
 		// unset p.Err if it was previously set because both stdout and stderr go over p.Out when tty is
 		// true
@@ -405,4 +408,20 @@ func (fakeExecutor *FakeExecutor) StreamWithContext(
 	options remotecommand.StreamOptions,
 ) error {
 	return fakeExecutor.Stream(options)
+}
+
+// terminalSizeQueueAdapter converts the kubectl terminal size queue into the client-go terminal size queue, since
+// both packages decoupled their TerminalSize types.
+type terminalSizeQueueAdapter struct {
+	queue term.TerminalSizeQueue
+}
+
+// Next implements remotecommand.TerminalSizeQueue.
+func (a terminalSizeQueueAdapter) Next() *remotecommand.TerminalSize {
+	size := a.queue.Next()
+	if size == nil {
+		return nil
+	}
+
+	return &remotecommand.TerminalSize{Width: size.Width, Height: size.Height}
 }
