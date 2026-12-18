@@ -424,7 +424,7 @@ same `PodSpec`. When you enable it, the operator stamps every pod at creation
 time with the `foundationdb.org/pod-template-generation` label, whose value is a
 hash of the rendered `PodSpec` for that process class. The hash rotates exactly
 when the rendered `PodSpec` for the class changes, so a spec change that triggers
-a rolling update also starts a new generation.
+a rolling update or replacement also starts a new generation.
 
 Enable the label in the cluster spec:
 

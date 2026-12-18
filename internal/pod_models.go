@@ -138,6 +138,8 @@ func podTemplateGenerationValue(
 		return fdbv1beta2.PodTemplateGenerationRemovalValue, nil
 	}
 
+	// TODO: Compute the generation hash once per process class per reconciliation
+	// to avoid rendering the same generic PodSpec for every pod in large clusters.
 	return GetPodGenerationHash(cluster, processGroup.ProcessClass)
 }
 

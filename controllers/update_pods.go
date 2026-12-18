@@ -393,23 +393,10 @@ func getPodsToUpdate(
 			continue
 		}
 
-		updateArgs := []any{
+		logger.Info(
+			"Update Pod",
 			"processGroupID",
 			processGroup.ProcessGroupID,
-			"processClass",
-			processGroup.ProcessClass,
-			"podName",
-			pod.Name,
-			"nodeName",
-			pod.Spec.NodeName,
-		}
-		if cluster.ShouldIncludePodTemplateGenerationLabel() {
-			updateArgs = append(updateArgs,
-				"oldPodTemplateGeneration",
-				pod.ObjectMeta.Labels[fdbv1beta2.PodTemplateGenerationLabel],
-			)
-		}
-		updateArgs = append(updateArgs,
 			"reason",
 			fmt.Sprintf(
 				"specHash has changed from %s to %s",
@@ -417,7 +404,6 @@ func getPodsToUpdate(
 				pod.ObjectMeta.Annotations[fdbv1beta2.LastSpecKey],
 			),
 		)
-		logger.Info("Update Pod", updateArgs...)
 
 		podClient, message := reconciler.getPodClient(cluster, pod)
 		if podClient == nil {
