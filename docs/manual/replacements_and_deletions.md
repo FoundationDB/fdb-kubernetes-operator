@@ -28,6 +28,31 @@ The following changes can only be rolled out through replacement:
 The number of inflight replacements can be configured by setting `maxConcurrentReplacements`, per default the operator will replace all misconfigured process groups.
 Depending on the cluster size this can require a quota that is has double the capacity of the actual required resources.
 
+## Spreading replacement pods across zones
+
+When replacing a process group, the old pod can still be running when Kubernetes schedules its replacement.
+The operator labels pods marked for removal before creating new pods, including when it recreates a draining pod.
+To count only the pods that will remain, add this expression to the existing label selector of each relevant topology spread constraint.
+Keep the cluster and process class labels in `matchLabels`.
+
+```yaml
+matchExpressions:
+  - key: foundationdb.org/marked-for-removal
+    operator: DoesNotExist
+```
+
+Changing the selector changes the pod template and can trigger a rolling update of existing pods.
+Allow that update to finish before requesting a replacement.
+
+For example, with three storage pods in each of three zones, marking a pod in A leaves counts of 2, 3 and 3.
+With `maxSkew: 1` and `DoNotSchedule`, only A satisfies the zone constraint while all three zones are eligible.
+If you also spread pods across hostnames, apply the expression to both selectors.
+Otherwise, the hostname constraint can require an unused host outside A while the zone constraint requires A.
+
+The new pod can stay pending if A has no capacity. With `ScheduleAnyway`, the scheduler can choose another zone.
+The selector does not move already scheduled pods or guarantee placement while the scheduler is processing label changes.
+If the operator cannot update a retiring pod's label, it retries before creating pods of the same process class.
+
 ## Using The Maintenance Mode
 
 The FoundationDB Kubernetes operator supports to make use of the [maintenance mode](https://github.com/apple/foundationdb/wiki/Maintenance-mode) in FoundationDB.
