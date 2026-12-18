@@ -4,7 +4,7 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.1
-    foundationdb.org/release: v2.32.0
+    foundationdb.org/release: v2.41.0
   name: foundationdbclusters.apps.foundationdb.org
 spec:
   group: apps.foundationdb.org
@@ -47,6 +47,10 @@ spec:
     - description: Running version
       jsonPath: .status.runningVersion
       name: Version
+      type: string
+    - description: Desired version of the main container image
+      jsonPath: .status.monitorVersion
+      name: MonitorVersion
       type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
@@ -152,6 +156,11 @@ spec:
                               maxLength: 256
                               pattern: ^([\-._\/a-z0-9A-Z\*])*$
                               type: string
+                            processClasses:
+                              items:
+                                type: string
+                              type: array
+                              x-kubernetes-list-type: set
                           required:
                           - durationInSeconds
                           - key
@@ -334,6 +343,7 @@ spec:
                     - double
                     - triple
                     - three_data_hall
+                    - three_data_hall_fallback
                     maxLength: 100
                     type: string
                   regions:
@@ -489,6 +499,11 @@ spec:
                       type: object
                     maxItems: 100
                     type: array
+                  monitorVersion:
+                    maxLength: 254
+                    minLength: 1
+                    pattern: (\d+)\.(\d+)\.(\d+)
+                    type: string
                   peerVerificationRules:
                     maxLength: 10000
                     type: string
@@ -4638,6 +4653,11 @@ spec:
                       type: object
                     maxItems: 100
                     type: array
+                  monitorVersion:
+                    maxLength: 254
+                    minLength: 1
+                    pattern: (\d+)\.(\d+)\.(\d+)
+                    type: string
                   peerVerificationRules:
                     maxLength: 10000
                     type: string
@@ -4727,6 +4747,7 @@ spec:
                     - double
                     - triple
                     - three_data_hall
+                    - three_data_hall_fallback
                     maxLength: 100
                     type: string
                   regions:
@@ -4883,6 +4904,8 @@ spec:
                     maxLength: 512
                     type: string
                 type: object
+              monitorVersion:
+                type: string
               needsNewCoordinators:
                 type: boolean
               processGroups:
@@ -4898,6 +4921,9 @@ spec:
                       format: date-time
                       type: string
                     faultDomain:
+                      maxLength: 512
+                      type: string
+                    machine:
                       maxLength: 512
                       type: string
                     processClass:

@@ -39,7 +39,13 @@ import (
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+const (
+	unknownDurationSeconds = -1.0
 )
 
 // removeProcessGroups provides a reconciliation step for removing process groups as part of a
@@ -64,7 +70,7 @@ func (u removeProcessGroups) reconcile(
 
 	// If the status is not cached, we have to fetch it.
 	if status == nil {
-		status, err = adminClient.GetStatus()
+		status, err = getDatabaseStatus(ctx, adminClient)
 		if err != nil {
 			return &requeue{curError: err}
 		}
@@ -78,7 +84,7 @@ func (u removeProcessGroups) reconcile(
 		r.MinimumRecoveryTimeForExclusion,
 	)
 	if err != nil {
-		return &requeue{curError: err}
+		return &requeue{curError: err, delayedRequeue: true, delay: 10 * time.Second}
 	}
 
 	coordinators := fdbstatus.GetCoordinatorsFromStatus(status)
@@ -91,9 +97,12 @@ func (u removeProcessGroups) reconcile(
 	// If no process groups are marked to remove we have to check if all process groups are excluded.
 	if len(processGroupsToRemove) == 0 {
 		if !allExcluded {
+			// Wait longer before the next try, e.g. if the exclude command failed for processes that are missing in
+			// the machine-readable status because the cluster is not yet reporting all the required information
+			// after an upgrade. FDB recommends to retry the exclude command after 30 seconds in this case.
 			return &requeue{
 				message: "Reconciliation needs to exclude more processes",
-				delay:   15 * time.Second,
+				delay:   30 * time.Second,
 			}
 		}
 
@@ -118,18 +127,38 @@ func (u removeProcessGroups) reconcile(
 	// We don't use the "cached" of the cluster status from the CRD to minimize the window between data loss (e.g. a node
 	// or a set of Pods is not reachable anymore). We still end up with the risk to actually query the FDB cluster and after that
 	// query the cluster gets into a degraded state.
-	// We could be smarter here and only block removals that target stateful processes by e.g. filtering those out of the
-	// processGroupsToRemove slice.
 	hasDesiredFaultTolerance := fdbstatus.HasDesiredFaultToleranceFromStatus(
 		logger,
 		status,
 		cluster,
 	)
 	if !hasDesiredFaultTolerance {
-		return &requeue{
-			message: "Removals cannot proceed because cluster has degraded fault tolerance",
-			delay:   30 * time.Second,
+		// If the database is not available, we don't remove any process group. The bypass below is only meant for a
+		// degraded fault tolerance of the storage, log or coordinator subsystem.
+		if !status.Client.DatabaseStatus.Available {
+			return &requeue{
+				message: "Removals cannot proceed because the cluster is not available",
+				delay:   30 * time.Second,
+			}
 		}
+
+		// Removing a stateless process group cannot reduce the fault tolerance of the storage, log or coordinator
+		// subsystem, so those removals must not be blocked by a degraded fault tolerance. Otherwise, the removal can
+		// deadlock, e.g. when the degraded fault tolerance is caused by the process that should be removed.
+		statelessProcessGroups := getStatelessProcessGroups(processGroupsToRemove)
+		if len(statelessProcessGroups) == 0 {
+			return &requeue{
+				message: "Removals cannot proceed because cluster has degraded fault tolerance",
+				delay:   30 * time.Second,
+			}
+		}
+
+		logger.Info(
+			"Cluster has degraded fault tolerance, only removing stateless process groups",
+			"stateless", len(statelessProcessGroups),
+			"blocked", len(processGroupsToRemove)-len(statelessProcessGroups),
+		)
+		processGroupsToRemove = statelessProcessGroups
 	}
 
 	// In addition to that we should add the same logic as in the exclude step
@@ -568,6 +597,49 @@ func getProcessesToInclude(
 				}
 			}
 
+			// Tracks the time from when the process was started to be excluded until the process is fully excluded, which
+			// means the process doesn't serve any roles anymore and it is safe to remove it.
+			timeToFullExclusion := unknownDurationSeconds
+			if !processGroup.ExclusionTimestamp.IsZero() {
+				// If the removal timestamp is before the exclusion timestamp, we assume that the operator triggered
+				// the exclusion. The exclusion duration is assumed to be the duration from the fdbv1beta2.ProcessIsMarkedAsExcluded
+				// condition to the ExclusionTimestamp. If fdbv1beta2.ProcessIsMarkedAsExcluded is absent the removal
+				// timestamp will be used. This is a heuristic, as the exclusion might get started at a later point or
+				// eventually will be blocked for some time.
+				if processGroup.RemovalTimestamp.Time.Before(processGroup.ExclusionTimestamp.Time) {
+					// If the fdbv1beta2.ProcessIsMarkedAsExcluded condition is present we use this timestamp, as this
+					// timestamp is set when a process has the `excluded` flag in the cluster status.
+					markedAsExcluded := processGroup.GetConditionTime(
+						fdbv1beta2.ProcessIsMarkedAsExcluded,
+					)
+					if markedAsExcluded != nil {
+						timeToFullExclusion = float64(
+							processGroup.RemovalTimestamp.Unix() - ptr.Deref(
+								markedAsExcluded,
+								0,
+							),
+						)
+					} else {
+						logger.V(1).Info("Missing fdbv1beta2.ProcessIsMarkedAsExcluded")
+						// If the fdbv1beta2.ProcessIsMarkedAsExcluded condition is missing we use the removal timestamp
+						// as the starting time. This is not perfect, but good enough for most cases.
+						timeToFullExclusion = processGroup.ExclusionTimestamp.Sub(processGroup.RemovalTimestamp.Time).
+							Seconds()
+					}
+				}
+
+				processGroup.GetConditionTime(fdbv1beta2.ProcessIsMarkedAsExcluded)
+			}
+
+			logger.Info(
+				"Removing process group from the process group list",
+				"processGroupID",
+				processGroup.ProcessGroupID,
+				"removalDuration",
+				getDurationIfPresent(processGroup.RemovalTimestamp),
+				"timeToFullExclusion",
+				timeToFullExclusion,
+			)
 			if !foundInExcludedServerList && !processGroup.ExclusionSkipped {
 				// This means that the process is marked for exclusion and is also removed in the previous step but is missing
 				// its entry in the excluded servers in the status. This should not throw an error as this will block the
@@ -607,6 +679,16 @@ func processGroupAddressesRemaining(
 		}
 	}
 	return false
+}
+
+// getDurationIfPresent will return the duration of the time since the input time. If the input time is nil
+// or 0 it will return -1.0.
+func getDurationIfPresent(input *metav1.Time) float64 {
+	if !input.IsZero() {
+		return time.Since(input.Time).Seconds()
+	}
+
+	return unknownDurationSeconds
 }
 
 func (r *FoundationDBClusterReconciler) getProcessGroupsToRemove(
@@ -677,6 +759,8 @@ func (r *FoundationDBClusterReconciler) getProcessGroupsToRemove(
 			processGroup.ProcessGroupID,
 			"addresses",
 			processGroup.Addresses,
+			"removalDuration",
+			getDurationIfPresent(processGroup.RemovalTimestamp),
 		)
 		processGroup.SetExclude()
 		processGroupsToRemove = append(processGroupsToRemove, processGroup)
@@ -707,6 +791,14 @@ func (r *FoundationDBClusterReconciler) removeProcessGroups(
 
 	processGroups := append(processGroupsToRemove, terminatingProcessGroups...)
 	for _, processGroup := range processGroups {
+		logger.Info(
+			"Removing resources for process group",
+			"processGroupID",
+			processGroup.ProcessGroupID,
+			"removalDuration",
+			getDurationIfPresent(processGroup.ExclusionTimestamp),
+		)
+
 		err := removeProcessGroup(logr.NewContext(ctx, logger), r, cluster, processGroup)
 		if err != nil {
 			logger.Error(
@@ -740,4 +832,18 @@ func (r *FoundationDBClusterReconciler) removeProcessGroups(
 	}
 
 	return removedProcessGroups
+}
+
+// getStatelessProcessGroups returns only the process groups whose process class only hosts stateless roles.
+func getStatelessProcessGroups(
+	processGroups []*fdbv1beta2.ProcessGroupStatus,
+) []*fdbv1beta2.ProcessGroupStatus {
+	result := make([]*fdbv1beta2.ProcessGroupStatus, 0, len(processGroups))
+	for _, processGroup := range processGroups {
+		if processGroup.ProcessClass.IsStateless() {
+			result = append(result, processGroup)
+		}
+	}
+
+	return result
 }

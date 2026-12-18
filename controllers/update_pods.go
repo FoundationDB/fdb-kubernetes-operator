@@ -23,6 +23,7 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"sort"
 	"time"
 
 	"k8s.io/utils/ptr"
@@ -82,9 +83,11 @@ func (u updatePods) reconcile(
 
 	// If the status is not cached, we have to fetch it.
 	if status == nil {
-		status, err = adminClient.GetStatus()
+		status, err = getDatabaseStatus(ctx, adminClient)
 		if err != nil {
-			return &requeue{curError: err}
+			// Skip this step if the status is not available and continue with the next steps, e.g. those that
+			// only depend on Kubernetes resources.
+			return &requeue{curError: err, delayedRequeue: true}
 		}
 	}
 
@@ -102,7 +105,7 @@ func (u updatePods) reconcile(
 	if len(updates) > 0 {
 		if cluster.Spec.AutomationOptions.PodUpdateStrategy == fdbv1beta2.PodUpdateStrategyReplacement {
 			logger.Info("Requeuing reconciliation to replace pods")
-			return &requeue{message: "Requeueing reconciliation to replace pods"}
+			return &requeue{message: "Requeuing reconciliation to replace pods"}
 		}
 
 		if r.PodLifecycleManager.GetDeletionMode(cluster) == fdbv1beta2.PodUpdateModeNone {
@@ -350,7 +353,7 @@ func getPodsToUpdate(
 		}
 
 		// The Pod is updated, so we can continue.
-		if pod.ObjectMeta.Annotations[fdbv1beta2.LastSpecKey] == specHash {
+		if internal.PodHasDesiredSpec(cluster, pod, specHash) {
 			// Check here if the Pod spec matches the desired Pod spec.
 			var updated bool
 			updated, err = reconciler.PodLifecycleManager.PodIsUpdated(
@@ -380,6 +383,7 @@ func getPodsToUpdate(
 			processGroup,
 			reconciler.ReplaceOnSecurityContextChange,
 		)
+
 		// Do not update the Pod if unable to determine if it needs to be removed.
 		if err != nil {
 			logger.V(1).Info("Skip process group, error checking if it requires a replacement",
@@ -398,11 +402,7 @@ func getPodsToUpdate(
 			"processGroupID",
 			processGroup.ProcessGroupID,
 			"reason",
-			fmt.Sprintf(
-				"specHash has changed from %s to %s",
-				specHash,
-				pod.ObjectMeta.Annotations[fdbv1beta2.LastSpecKey],
-			),
+			internal.GetSpecDifferenceReason(pod, specHash),
 		)
 
 		podClient, message := reconciler.getPodClient(cluster, pod)
@@ -453,6 +453,35 @@ func shouldRequeueDueToTerminatingPod(
 		!cluster.ProcessGroupIsBeingRemoved(processGroupID)
 }
 
+// sortedZoneKeys returns the zones in updates in a deterministic order, with currentMaintenanceZone
+// placed first (if present) so an in-progress rollout continues in the same zone rather than
+// jumping to a different one on the next reconciliation.
+func sortedZoneKeys(updates map[string][]*corev1.Pod, currentMaintenanceZone string) []string {
+	zones := make([]string, 0, len(updates))
+	for zone := range updates {
+		zones = append(zones, zone)
+	}
+	sort.Strings(zones)
+
+	if currentMaintenanceZone == "" {
+		return zones
+	}
+
+	for idx, zone := range zones {
+		if zone != currentMaintenanceZone {
+			continue
+		}
+
+		reordered := make([]string, 0, len(zones))
+		reordered = append(reordered, zone)
+		reordered = append(reordered, zones[:idx]...)
+		reordered = append(reordered, zones[idx+1:]...)
+		return reordered
+	}
+
+	return zones
+}
+
 func getPodsToDelete(
 	cluster *fdbv1beta2.FoundationDBCluster,
 	deletionMode fdbv1beta2.PodUpdateMode,
@@ -470,7 +499,8 @@ func getPodsToDelete(
 	}
 
 	if deletionMode == fdbv1beta2.PodUpdateModeProcessGroup {
-		for zone, zoneProcesses := range updates {
+		for _, zone := range sortedZoneKeys(updates, currentMaintenanceZone) {
+			zoneProcesses := updates[zone]
 			if len(zoneProcesses) < 1 {
 				continue
 			}
@@ -482,7 +512,8 @@ func getPodsToDelete(
 
 	if deletionMode == fdbv1beta2.PodUpdateModeZone {
 		// Default case is zone
-		for zone, zoneProcesses := range updates {
+		for _, zone := range sortedZoneKeys(updates, currentMaintenanceZone) {
+			zoneProcesses := updates[zone]
 			// If there is currently an active maintenance zone and the zones are not matching check if at least one
 			// storage process is part of the zone.
 			if currentMaintenanceZone != "" && zone != currentMaintenanceZone {

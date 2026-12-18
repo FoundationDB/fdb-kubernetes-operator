@@ -26,8 +26,6 @@ import (
 	"math"
 	"time"
 
-	"k8s.io/utils/ptr"
-
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/fdbadminclient/mock"
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/podmanager"
 	"k8s.io/apimachinery/pkg/types"
@@ -116,7 +114,7 @@ var _ = Describe("update_status", func() {
 					clusterReconciler,
 					cluster,
 					pod,
-					pod.ObjectMeta.Annotations[fdbv1beta2.LastConfigMapKey],
+					pod.Annotations[fdbv1beta2.LastConfigMapKey],
 					pickedProcessGroup,
 					cluster.IsTaintFeatureDisabled(),
 					logger,
@@ -145,7 +143,33 @@ var _ = Describe("update_status", func() {
 			})
 
 			When("the taint was just added long enough to to mark the Pod for replacement", func() {
+				var wildcardTaint, exactStorageTaint, exactStatelessTaint, exactAllClassesTaint fdbv1beta2.TaintReplacementOption
+
 				BeforeEach(func() {
+					wildcardTaint = fdbv1beta2.TaintReplacementOption{
+						Key:               &taintKeyWildcard,
+						DurationInSeconds: &taintKeyWildcardDuration,
+					}
+					exactStorageTaint = fdbv1beta2.TaintReplacementOption{
+						Key:               &taintKeyMaintenance,
+						DurationInSeconds: &taintKeyMaintenanceDuration,
+						ProcessClasses: []fdbv1beta2.ProcessClass{
+							fdbv1beta2.ProcessClassStorage,
+						},
+					}
+					exactStatelessTaint = fdbv1beta2.TaintReplacementOption{
+						Key:               &taintKeyMaintenance,
+						DurationInSeconds: &taintKeyMaintenanceDuration,
+						ProcessClasses: []fdbv1beta2.ProcessClass{
+							fdbv1beta2.ProcessClassStateless,
+						},
+					}
+					exactAllClassesTaint = fdbv1beta2.TaintReplacementOption{
+						Key:               &taintKeyMaintenance,
+						DurationInSeconds: &taintKeyMaintenanceDuration,
+						ProcessClasses:    []fdbv1beta2.ProcessClass{},
+					}
+
 					node.Spec.Taints = []corev1.Taint{
 						{
 							Key:    taintKeyMaintenance,
@@ -167,6 +191,77 @@ var _ = Describe("update_status", func() {
 					Expect(
 						pickedProcessGroup.GetCondition(fdbv1beta2.NodeTaintReplacing),
 					).NotTo(Equal(nil))
+				})
+
+				When("the exact rule has an empty process class filter", func() {
+					BeforeEach(func() {
+						cluster.Spec.AutomationOptions.Replacements.TaintReplacementOptions = []fdbv1beta2.TaintReplacementOption{
+							wildcardTaint,
+							exactAllClassesTaint,
+						}
+					})
+
+					It("should use the exact rule's replacement delay", func() {
+						Expect(
+							pickedProcessGroup.GetCondition(fdbv1beta2.NodeTaintDetected),
+						).NotTo(BeNil())
+						Expect(
+							pickedProcessGroup.GetCondition(fdbv1beta2.NodeTaintReplacing),
+						).NotTo(BeNil())
+					})
+				})
+
+				When("the exact rule selects storage", func() {
+					BeforeEach(func() {
+						cluster.Spec.AutomationOptions.Replacements.TaintReplacementOptions = []fdbv1beta2.TaintReplacementOption{
+							wildcardTaint,
+							exactStorageTaint,
+						}
+					})
+
+					It("should use the exact rule's shorter replacement delay", func() {
+						Expect(
+							pickedProcessGroup.GetCondition(fdbv1beta2.NodeTaintDetected),
+						).NotTo(BeNil())
+						Expect(
+							pickedProcessGroup.GetCondition(fdbv1beta2.NodeTaintReplacing),
+						).NotTo(BeNil())
+					})
+				})
+
+				When("the exact rule selects stateless and a wildcard rule is configured", func() {
+					BeforeEach(func() {
+						cluster.Spec.AutomationOptions.Replacements.TaintReplacementOptions = []fdbv1beta2.TaintReplacementOption{
+							wildcardTaint,
+							exactStatelessTaint,
+						}
+					})
+
+					It("should wait for the wildcard rule's longer replacement delay", func() {
+						Expect(
+							pickedProcessGroup.GetCondition(fdbv1beta2.NodeTaintDetected),
+						).NotTo(BeNil())
+						Expect(
+							pickedProcessGroup.GetCondition(fdbv1beta2.NodeTaintReplacing),
+						).To(BeNil())
+					})
+				})
+
+				When("only an exact stateless rule is configured", func() {
+					BeforeEach(func() {
+						cluster.Spec.AutomationOptions.Replacements.TaintReplacementOptions = []fdbv1beta2.TaintReplacementOption{
+							exactStatelessTaint,
+						}
+					})
+
+					It("should not set taint conditions for storage", func() {
+						Expect(
+							pickedProcessGroup.GetCondition(fdbv1beta2.NodeTaintDetected),
+						).To(BeNil())
+						Expect(
+							pickedProcessGroup.GetCondition(fdbv1beta2.NodeTaintReplacing),
+						).To(BeNil())
+					})
 				})
 			})
 
@@ -208,7 +303,7 @@ var _ = Describe("update_status", func() {
 						clusterReconciler,
 						cluster,
 						pod,
-						pod.ObjectMeta.Annotations[fdbv1beta2.LastConfigMapKey],
+						pod.Annotations[fdbv1beta2.LastConfigMapKey],
 						pickedProcessGroup,
 						cluster.IsTaintFeatureDisabled(),
 						logger,
@@ -288,7 +383,7 @@ var _ = Describe("update_status", func() {
 						clusterReconciler,
 						cluster,
 						pod,
-						pod.ObjectMeta.Annotations[fdbv1beta2.LastConfigMapKey],
+						pod.Annotations[fdbv1beta2.LastConfigMapKey],
 						pickedProcessGroup,
 						cluster.IsTaintFeatureDisabled(),
 						logger,
@@ -347,7 +442,7 @@ var _ = Describe("update_status", func() {
 							clusterReconciler,
 							cluster,
 							pod,
-							pod.ObjectMeta.Annotations[fdbv1beta2.LastConfigMapKey],
+							pod.Annotations[fdbv1beta2.LastConfigMapKey],
 							pickedProcessGroup,
 							cluster.IsTaintFeatureDisabled(),
 							logger,
@@ -874,7 +969,7 @@ var _ = Describe("update_status", func() {
 
 		When("the pod has the wrong spec", func() {
 			BeforeEach(func() {
-				storagePod.ObjectMeta.Annotations[fdbv1beta2.LastSpecKey] = "bad"
+				storagePod.Annotations[fdbv1beta2.LastSpecKey] = "bad"
 				Expect(k8sClient.Update(context.TODO(), storagePod)).NotTo(HaveOccurred())
 			})
 
@@ -920,7 +1015,7 @@ var _ = Describe("update_status", func() {
 		When("the pod has the wrong metadata", func() {
 			When("an annotation is missing", func() {
 				BeforeEach(func() {
-					delete(storagePod.ObjectMeta.Annotations, fdbv1beta2.NodeAnnotation)
+					delete(storagePod.Annotations, fdbv1beta2.NodeAnnotation)
 					Expect(k8sClient.Update(context.TODO(), storagePod)).NotTo(HaveOccurred())
 				})
 
@@ -967,7 +1062,7 @@ var _ = Describe("update_status", func() {
 		When("the pod has the wrong config map hash", func() {
 			When("an annotation is missing", func() {
 				BeforeEach(func() {
-					storagePod.ObjectMeta.Annotations[fdbv1beta2.LastConfigMapKey] = "bad"
+					storagePod.Annotations[fdbv1beta2.LastConfigMapKey] = "bad"
 					Expect(k8sClient.Update(context.TODO(), storagePod)).NotTo(HaveOccurred())
 				})
 
@@ -1494,12 +1589,13 @@ var _ = Describe("update_status", func() {
 		})
 
 		It("should mark the cluster as reconciled", func() {
-			Expect(cluster.Status.Generations.Reconciled).To(Equal(cluster.ObjectMeta.Generation))
+			Expect(cluster.Status.Generations.Reconciled).To(Equal(cluster.Generation))
 		})
 
-		It("should set the fault domain for all process groups", func() {
+		It("should set the fault domain and machine for all process groups", func() {
 			for _, processGroup := range cluster.Status.ProcessGroups {
 				Expect(processGroup.FaultDomain).NotTo(BeEmpty())
+				Expect(processGroup.Machine).NotTo(BeEmpty())
 			}
 		})
 
@@ -1508,7 +1604,7 @@ var _ = Describe("update_status", func() {
 				result, err := reconcileCluster(cluster)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.RequeueAfter).To(BeZero())
-				cluster.Spec.UseExplicitListenAddress = ptr.To(false)
+				cluster.Spec.UseExplicitListenAddress = new(false)
 			})
 
 			Context("when the cluster has not been reconciled", func() {
@@ -1532,9 +1628,10 @@ var _ = Describe("update_status", func() {
 				Expect(generation).To(Equal(int64(2)))
 			})
 
-			It("should set the fault domain for all process groups", func() {
+			It("should set the fault domain and machine for all process groups", func() {
 				for _, processGroup := range cluster.Status.ProcessGroups {
 					Expect(processGroup.FaultDomain).NotTo(BeEmpty())
+					Expect(processGroup.Machine).NotTo(BeEmpty())
 				}
 			})
 		})
@@ -1565,16 +1662,15 @@ var _ = Describe("update_status", func() {
 
 					pod, err := internal.GetPod(cluster, processGroup)
 					Expect(err).NotTo(HaveOccurred())
-					Expect(
-						updateSidecarImage(
-							context.Background(),
-							clusterReconciler,
-							logger,
-							cluster,
-							processGroup,
-							pod,
-						),
-					).To(Succeed())
+					_, err = updateSidecarImage(
+						context.Background(),
+						clusterReconciler,
+						logger,
+						cluster,
+						processGroup,
+						pod,
+					)
+					Expect(err).NotTo(HaveOccurred())
 				}
 
 				Expect(adminClient.KillProcesses(addresses)).NotTo(HaveOccurred())
@@ -1594,6 +1690,134 @@ var _ = Describe("update_status", func() {
 			})
 		})
 	})
+
+	When("the machine-readable status cannot be fetched", func() {
+		var cluster *fdbv1beta2.FoundationDBCluster
+		var statelessProcessGroup *fdbv1beta2.ProcessGroupStatus
+		var node *corev1.Node
+		var requeue *requeue
+
+		BeforeEach(func() {
+			cluster = internal.CreateDefaultCluster()
+			taintKey := "foundationdb/unhealthy"
+			taintDuration := int64(3600)
+			cluster.Spec.AutomationOptions.Replacements.TaintReplacementOptions = []fdbv1beta2.TaintReplacementOption{
+				{Key: &taintKey, DurationInSeconds: &taintDuration},
+			}
+			Expect(k8sClient.Create(context.TODO(), cluster)).To(Succeed())
+
+			result, err := reconcileCluster(cluster)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.RequeueAfter).To(BeZero())
+			_, err = reloadCluster(cluster)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cluster.Status.Health.Available).To(BeTrue())
+
+			statelessProcessGroup = internal.PickProcessGroups(
+				cluster,
+				fdbv1beta2.ProcessClassStateless,
+				1,
+			)[0]
+			pod, err := clusterReconciler.PodLifecycleManager.GetPod(
+				context.TODO(),
+				clusterReconciler,
+				cluster,
+				statelessProcessGroup.GetPodName(cluster),
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			node = &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: pod.Spec.NodeName}}
+			node.Spec.Taints = []corev1.Taint{
+				{
+					Key:       taintKey,
+					Effect:    corev1.TaintEffectNoExecute,
+					TimeAdded: &metav1.Time{Time: time.Now().Add(-10 * time.Minute)},
+				},
+			}
+			Expect(k8sClient.Update(context.TODO(), node)).To(Succeed())
+
+			adminClient, err := mock.NewMockAdminClientUncast(cluster, k8sClient)
+			Expect(err).NotTo(HaveOccurred())
+			adminClient.MockError(fmt.Errorf("database is unavailable"))
+		})
+
+		JustBeforeEach(func() {
+			Expect(
+				internal.NormalizeClusterSpec(cluster, internal.DeprecationOptions{}),
+			).To(Succeed())
+			requeue = updateStatus{}.reconcile(
+				context.TODO(),
+				clusterReconciler,
+				cluster,
+				nil,
+				globalControllerLogger,
+			)
+		})
+
+		AfterEach(func() {
+			adminClient, err := mock.NewMockAdminClientUncast(cluster, k8sClient)
+			Expect(err).NotTo(HaveOccurred())
+			adminClient.MockError(nil)
+		})
+
+		It("should return a delayed requeue with the error", func() {
+			Expect(requeue).NotTo(BeNil())
+			Expect(requeue.delayedRequeue).To(BeTrue())
+			Expect(requeue.curError).To(HaveOccurred())
+		})
+
+		It("should mark the database as unavailable and persist the status", func() {
+			_, err := reloadCluster(cluster)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cluster.Status.Health.Available).To(BeFalse())
+			Expect(cluster.Status.Health.Healthy).To(BeFalse())
+		})
+
+		It("should track the node taint without the machine-readable status", func() {
+			_, err := reloadCluster(cluster)
+			Expect(err).NotTo(HaveOccurred())
+
+			var found bool
+			for _, processGroup := range cluster.Status.ProcessGroups {
+				if processGroup.ProcessGroupID != statelessProcessGroup.ProcessGroupID {
+					continue
+				}
+
+				found = true
+				Expect(
+					processGroup.GetCondition(fdbv1beta2.NodeTaintDetected),
+				).NotTo(BeNil())
+			}
+			Expect(found).To(BeTrue())
+		})
+	})
+
+	DescribeTable(
+		"when updating the monitor version in the status",
+		func(monitorVersion *string, expected func(*fdbv1beta2.FoundationDBCluster) string) {
+			cluster := internal.CreateDefaultCluster()
+			Expect(setupClusterForTest(cluster)).To(Succeed())
+			cluster.Spec.MainContainer.MonitorVersion = monitorVersion
+			Expect(k8sClient.Update(context.TODO(), cluster)).To(Succeed())
+
+			requeue := updateStatus{}.reconcile(
+				context.TODO(),
+				clusterReconciler,
+				cluster,
+				nil,
+				globalControllerLogger,
+			)
+			Expect(requeue).To(BeNil())
+
+			_, err := reloadCluster(cluster)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cluster.Status.MonitorVersion).To(Equal(expected(cluster)))
+		},
+		Entry("monitor version is set", new("7.3.63"),
+			func(_ *fdbv1beta2.FoundationDBCluster) string { return "7.3.63" }),
+		Entry("monitor version is not set", nil,
+			func(c *fdbv1beta2.FoundationDBCluster) string { return c.Spec.Version }),
+	)
 
 	DescribeTable(
 		"when getting the running version from the running processes",
@@ -1644,20 +1868,23 @@ var _ = Describe("update_status", func() {
 					"storage-1": {
 						fdbv1beta2.FoundationDBStatusProcessInfo{
 							Locality: map[string]string{
-								fdbv1beta2.FDBLocalityZoneIDKey: "storage-1-zone",
+								fdbv1beta2.FDBLocalityZoneIDKey:    "storage-1-zone",
+								fdbv1beta2.FDBLocalityMachineIDKey: "storage-1-host",
 							},
 						},
 					},
 					"storage-2": {
 						fdbv1beta2.FoundationDBStatusProcessInfo{
 							Locality: map[string]string{
-								fdbv1beta2.FDBLocalityZoneIDKey: "second",
+								fdbv1beta2.FDBLocalityZoneIDKey:    "second",
+								fdbv1beta2.FDBLocalityMachineIDKey: "second-host",
 							},
 							UptimeSeconds: 1000,
 						},
 						fdbv1beta2.FoundationDBStatusProcessInfo{
 							Locality: map[string]string{
-								fdbv1beta2.FDBLocalityZoneIDKey: "storage-2-zone",
+								fdbv1beta2.FDBLocalityZoneIDKey:    "storage-2-zone",
+								fdbv1beta2.FDBLocalityMachineIDKey: "storage-2-host",
 							},
 							UptimeSeconds: 1,
 						},
@@ -1672,12 +1899,16 @@ var _ = Describe("update_status", func() {
 				for _, processGroup := range status.ProcessGroups {
 					if processGroup.ProcessGroupID == "storage-3" {
 						Expect(processGroup.FaultDomain).To(BeEmpty())
+						Expect(processGroup.Machine).To(BeEmpty())
 						continue
 					}
 
 					Expect(
 						string(processGroup.FaultDomain),
 					).To(And(HavePrefix(string(processGroup.ProcessGroupID)), HaveSuffix("zone")))
+					Expect(
+						string(processGroup.Machine),
+					).To(And(HavePrefix(string(processGroup.ProcessGroupID)), HaveSuffix("host")))
 				}
 			})
 		})
@@ -1688,7 +1919,8 @@ var _ = Describe("update_status", func() {
 					"storage-1": {
 						fdbv1beta2.FoundationDBStatusProcessInfo{
 							Locality: map[string]string{
-								fdbv1beta2.FDBLocalityZoneIDKey: "storage-1-zone",
+								fdbv1beta2.FDBLocalityZoneIDKey:    "storage-1-zone",
+								fdbv1beta2.FDBLocalityMachineIDKey: "storage-1-host",
 							},
 						},
 					},
@@ -1698,7 +1930,8 @@ var _ = Describe("update_status", func() {
 						},
 						fdbv1beta2.FoundationDBStatusProcessInfo{
 							Locality: map[string]string{
-								fdbv1beta2.FDBLocalityZoneIDKey: "storage-2-zone",
+								fdbv1beta2.FDBLocalityZoneIDKey:    "storage-2-zone",
+								fdbv1beta2.FDBLocalityMachineIDKey: "storage-2-host",
 							},
 							UptimeSeconds: 1000,
 						},
@@ -1713,12 +1946,63 @@ var _ = Describe("update_status", func() {
 				for _, processGroup := range status.ProcessGroups {
 					if processGroup.ProcessGroupID == "storage-3" {
 						Expect(processGroup.FaultDomain).To(BeEmpty())
+						Expect(processGroup.Machine).To(BeEmpty())
 						continue
 					}
 
 					Expect(
 						string(processGroup.FaultDomain),
 					).To(And(HavePrefix(string(processGroup.ProcessGroupID)), HaveSuffix("zone")))
+					Expect(
+						string(processGroup.Machine),
+					).To(And(HavePrefix(string(processGroup.ProcessGroupID)), HaveSuffix("host")))
+				}
+			})
+		})
+
+		When("storage-2 has a zoneid but no machineid", func() {
+			BeforeEach(func() {
+				processes = map[fdbv1beta2.ProcessGroupID][]fdbv1beta2.FoundationDBStatusProcessInfo{
+					"storage-1": {
+						fdbv1beta2.FoundationDBStatusProcessInfo{
+							Locality: map[string]string{
+								fdbv1beta2.FDBLocalityZoneIDKey:    "storage-1-zone",
+								fdbv1beta2.FDBLocalityMachineIDKey: "storage-1-host",
+							},
+						},
+					},
+					"storage-2": {
+						fdbv1beta2.FoundationDBStatusProcessInfo{
+							Locality: map[string]string{
+								fdbv1beta2.FDBLocalityZoneIDKey: "storage-2-zone",
+							},
+						},
+					},
+				}
+			})
+
+			It("should update the fault domain but not the host", func() {
+				Expect(status.ProcessGroups).To(HaveLen(3))
+
+				for _, processGroup := range status.ProcessGroups {
+					if processGroup.ProcessGroupID == "storage-3" {
+						Expect(processGroup.FaultDomain).To(BeEmpty())
+						Expect(processGroup.Machine).To(BeEmpty())
+						continue
+					}
+
+					Expect(
+						string(processGroup.FaultDomain),
+					).To(And(HavePrefix(string(processGroup.ProcessGroupID)), HaveSuffix("zone")))
+				}
+
+				for _, processGroup := range status.ProcessGroups {
+					if processGroup.ProcessGroupID == "storage-1" {
+						Expect(string(processGroup.Machine)).To(Equal("storage-1-host"))
+						continue
+					}
+
+					Expect(processGroup.Machine).To(BeEmpty())
 				}
 			})
 		})
@@ -1729,28 +2013,32 @@ var _ = Describe("update_status", func() {
 					"storage-1-1": {
 						fdbv1beta2.FoundationDBStatusProcessInfo{
 							Locality: map[string]string{
-								fdbv1beta2.FDBLocalityZoneIDKey: "storage-1-zone",
+								fdbv1beta2.FDBLocalityZoneIDKey:    "storage-1-zone",
+								fdbv1beta2.FDBLocalityMachineIDKey: "storage-1-host",
 							},
 						},
 					},
 					"storage-1-2": {
 						fdbv1beta2.FoundationDBStatusProcessInfo{
 							Locality: map[string]string{
-								fdbv1beta2.FDBLocalityZoneIDKey: "storage-1-zone",
+								fdbv1beta2.FDBLocalityZoneIDKey:    "storage-1-zone",
+								fdbv1beta2.FDBLocalityMachineIDKey: "storage-1-host",
 							},
 						},
 					},
 					"storage-2-1": {
 						fdbv1beta2.FoundationDBStatusProcessInfo{
 							Locality: map[string]string{
-								fdbv1beta2.FDBLocalityZoneIDKey: "storage-2-zone",
+								fdbv1beta2.FDBLocalityZoneIDKey:    "storage-2-zone",
+								fdbv1beta2.FDBLocalityMachineIDKey: "storage-2-host",
 							},
 						},
 					},
 					"storage-2-2": {
 						fdbv1beta2.FoundationDBStatusProcessInfo{
 							Locality: map[string]string{
-								fdbv1beta2.FDBLocalityZoneIDKey: "storage-2-zone",
+								fdbv1beta2.FDBLocalityZoneIDKey:    "storage-2-zone",
+								fdbv1beta2.FDBLocalityMachineIDKey: "storage-2-host",
 							},
 						},
 					},
@@ -1763,12 +2051,16 @@ var _ = Describe("update_status", func() {
 				for _, processGroup := range status.ProcessGroups {
 					if processGroup.ProcessGroupID == "storage-3" {
 						Expect(processGroup.FaultDomain).To(BeEmpty())
+						Expect(processGroup.Machine).To(BeEmpty())
 						continue
 					}
 
 					Expect(
 						string(processGroup.FaultDomain),
 					).To(And(HavePrefix(string(processGroup.ProcessGroupID)), HaveSuffix("zone")))
+					Expect(
+						string(processGroup.Machine),
+					).To(And(HavePrefix(string(processGroup.ProcessGroupID)), HaveSuffix("host")))
 				}
 			})
 		})
@@ -1778,11 +2070,12 @@ var _ = Describe("update_status", func() {
 				processes = map[fdbv1beta2.ProcessGroupID][]fdbv1beta2.FoundationDBStatusProcessInfo{}
 			})
 
-			It("should skip the process group fault domains", func() {
+			It("should skip the process group fault domains and machines", func() {
 				Expect(status.ProcessGroups).To(HaveLen(3))
 
 				for _, processGroup := range status.ProcessGroups {
 					Expect(processGroup.FaultDomain).To(BeEmpty())
+					Expect(processGroup.Machine).To(BeEmpty())
 				}
 			})
 		})

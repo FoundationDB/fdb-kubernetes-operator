@@ -54,7 +54,6 @@ import (
 	"github.com/onsi/gomega/gmeasure"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/internal"
@@ -1098,6 +1097,19 @@ var _ = Describe("Localities", func() {
 				fdbv1beta2.FDBLocalityZoneIDKey:   1,
 			},
 		),
+		Entry("default cluster with one usable region and three data hall fallback",
+			&fdbv1beta2.FoundationDBCluster{
+				Spec: fdbv1beta2.FoundationDBClusterSpec{
+					DatabaseConfiguration: fdbv1beta2.DatabaseConfiguration{
+						RedundancyMode: fdbv1beta2.RedundancyModeThreeDataHallFallback,
+					},
+				},
+			},
+			map[string]int{
+				fdbv1beta2.FDBLocalityDataHallKey: 3,
+				fdbv1beta2.FDBLocalityZoneIDKey:   1,
+			},
+		),
 	)
 
 	DescribeTable(
@@ -1971,7 +1983,7 @@ var _ = Describe("Localities", func() {
 							)
 						}
 
-						cluster.Spec.Routing.UseDNSInClusterFile = ptr.To(false)
+						cluster.Spec.Routing.UseDNSInClusterFile = new(false)
 					})
 
 					It("should return that the coordinators are invalid", func() {

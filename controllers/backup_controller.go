@@ -91,7 +91,7 @@ func (r *FoundationDBBackupReconciler) Reconcile(
 		return ctrl.Result{}, err
 	}
 
-	originalGeneration := backup.ObjectMeta.Generation
+	originalGeneration := backup.Generation
 	backupLog := globalControllerLogger.WithValues(
 		"namespace",
 		backup.Namespace,
@@ -123,6 +123,26 @@ func (r *FoundationDBBackupReconciler) Reconcile(
 			err.Error(),
 		)
 		return ctrl.Result{}, fmt.Errorf("FoundationDBBackup is not valid: %w", err)
+	}
+
+	if backup.Spec.BlobStoreConfiguration != nil {
+		duplicates, malformed := backup.Spec.BlobStoreConfiguration.InvalidURLParameters()
+		if len(duplicates) > 0 {
+			backupLog.Info(
+				"Duplicate URL parameters found in blob store configuration, only the last value of each is used, earlier values are ignored",
+				"duplicatedParameters",
+				duplicates,
+			)
+		}
+
+		if len(malformed) > 0 {
+			backupLog.Info(
+				"Malformed URL parameters found in blob store configuration, expected format is key=value, "+
+					"these parameters are ignored",
+				"malformedParameters",
+				malformed,
+			)
+		}
 	}
 
 	var delayedRequeueDuration time.Duration
@@ -190,7 +210,7 @@ func (r *FoundationDBBackupReconciler) adminClientForBackup(
 	cluster := &fdbv1beta2.FoundationDBCluster{}
 	err := r.Get(
 		ctx,
-		types.NamespacedName{Namespace: backup.ObjectMeta.Namespace, Name: backup.Spec.ClusterName},
+		types.NamespacedName{Namespace: backup.Namespace, Name: backup.Spec.ClusterName},
 		cluster,
 	)
 	if err != nil {
@@ -213,13 +233,6 @@ func (r *FoundationDBBackupReconciler) SetupWithManager(
 	maxConcurrentReconciles int,
 	selector metav1.LabelSelector,
 ) error {
-	err := mgr.GetFieldIndexer().
-		IndexField(context.Background(), &appsv1.Deployment{}, "metadata.name", func(o client.Object) []string {
-			return []string{o.(*appsv1.Deployment).Name}
-		})
-	if err != nil {
-		return err
-	}
 	labelSelectorPredicate, err := predicate.LabelSelectorPredicate(selector)
 	if err != nil {
 		return err

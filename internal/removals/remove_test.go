@@ -21,13 +21,13 @@
 package removals
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"time"
 
-	"k8s.io/utils/ptr"
-
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
+	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/fdbadminclient"
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -264,10 +264,129 @@ var _ = Describe("remove", func() {
 		)
 	})
 
+	When("getting the remaining map with a recent recovery", func() {
+		var cluster *fdbv1beta2.FoundationDBCluster
+		var status *fdbv1beta2.FoundationDBStatus
+
+		// The last recovery was 60 seconds ago, which is above the cap for stateless exclusions (30 seconds) but below
+		// the configured minimum recovery time.
+		const secondsSinceLastRecovery = 60.0
+		const configuredMinimumRecoveryTime = 120.0
+
+		BeforeEach(func() {
+			cluster = &fdbv1beta2.FoundationDBCluster{
+				Status: fdbv1beta2.FoundationDBClusterStatus{
+					RunningVersion: fdbv1beta2.Versions.Default.String(),
+				},
+			}
+		})
+
+		DescribeTable(
+			"should only cap the minimum recovery time if all process groups to validate are stateless",
+			func(processClasses []fdbv1beta2.ProcessClass, expectError bool) {
+				for idx, processClass := range processClasses {
+					cluster.Status.ProcessGroups = append(
+						cluster.Status.ProcessGroups,
+						&fdbv1beta2.ProcessGroupStatus{
+							ProcessGroupID: fdbv1beta2.ProcessGroupID(
+								fmt.Sprintf("%s-%d", processClass, idx),
+							),
+							ProcessClass:     processClass,
+							Addresses:        []string{fmt.Sprintf("192.0.0.%d", idx+1)},
+							RemovalTimestamp: &metav1.Time{Time: time.Now()},
+						},
+					)
+				}
+
+				// Regenerate the status, as the process groups are added after the BeforeEach.
+				status = statusForAllProcessGroups(cluster)
+				status.Client.DatabaseStatus.Available = true
+				status.Cluster.RecoveryState.SecondsSinceLastRecovered = secondsSinceLastRecovery
+
+				_, err := GetRemainingMap(
+					logr.Discard(),
+					excludeFailingAdminClient{},
+					cluster,
+					status,
+					configuredMinimumRecoveryTime,
+				)
+				if expectError {
+					Expect(err).To(HaveOccurred())
+					Expect(err.Error()).To(ContainSubstring("last recovery was"))
+				} else {
+					Expect(err).NotTo(HaveOccurred())
+				}
+			},
+			Entry("only a stateless process group",
+				[]fdbv1beta2.ProcessClass{fdbv1beta2.ProcessClassStateless},
+				false),
+			Entry("multiple stateless process groups",
+				[]fdbv1beta2.ProcessClass{
+					fdbv1beta2.ProcessClassStateless,
+					fdbv1beta2.ProcessClassCommitProxy,
+				},
+				false),
+			Entry("one storage and one stateless process group",
+				[]fdbv1beta2.ProcessClass{
+					fdbv1beta2.ProcessClassStorage,
+					fdbv1beta2.ProcessClassStateless,
+				},
+				true),
+			Entry("only a storage process group",
+				[]fdbv1beta2.ProcessClass{fdbv1beta2.ProcessClassStorage},
+				true),
+			Entry("a stateless and a general process group",
+				[]fdbv1beta2.ProcessClass{
+					fdbv1beta2.ProcessClassStateless,
+					fdbv1beta2.ProcessClassGeneral,
+				},
+				true),
+		)
+
+		It(
+			"should still block stateless process groups if the last recovery was within the cap",
+			func() {
+				cluster.Status.ProcessGroups = []*fdbv1beta2.ProcessGroupStatus{
+					{
+						ProcessGroupID:   "stateless-1",
+						ProcessClass:     fdbv1beta2.ProcessClassStateless,
+						Addresses:        []string{"192.0.0.1"},
+						RemovalTimestamp: &metav1.Time{Time: time.Now()},
+					},
+				}
+				status = statusForAllProcessGroups(cluster)
+				status.Client.DatabaseStatus.Available = true
+				status.Cluster.RecoveryState.SecondsSinceLastRecovered = MaxMinimumRecoveryTimeForStatelessExclusion - 1
+
+				_, err := GetRemainingMap(
+					logr.Discard(),
+					excludeFailingAdminClient{},
+					cluster,
+					status,
+					configuredMinimumRecoveryTime,
+				)
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("last recovery was"))
+			},
+		)
+	})
+
+	DescribeTable("when getting the minimum recovery time for stateless exclusions",
+		func(configured float64, expected float64) {
+			Expect(
+				MinimumRecoveryTimeForStatelessExclusion(configured),
+			).To(BeNumerically("==", expected))
+		},
+		Entry("with the default value", 120.0, 30.0),
+		Entry("with a value equal to the cap", 30.0, 30.0),
+		Entry("with a value below the cap", 10.0, 10.0),
+		Entry("with a disabled check", 0.0, 0.0),
+	)
+
 	DescribeTable(
 		"when getting the addresses to validate before removal",
 		func(cluster *fdbv1beta2.FoundationDBCluster, expected []fdbv1beta2.ProcessAddress) {
-			remainingMap, addresses := getAddressesToValidateBeforeRemoval(
+			remainingMap, addresses, _ := getAddressesToValidateBeforeRemoval(
 				logr.Discard(),
 				cluster,
 				statusForAllProcessGroups(cluster),
@@ -383,7 +502,7 @@ var _ = Describe("remove", func() {
 			&fdbv1beta2.FoundationDBCluster{
 				Spec: fdbv1beta2.FoundationDBClusterSpec{
 					AutomationOptions: fdbv1beta2.FoundationDBClusterAutomationOptions{
-						UseLocalitiesForExclusion: ptr.To(true),
+						UseLocalitiesForExclusion: new(true),
 					},
 				},
 				Status: fdbv1beta2.FoundationDBClusterStatus{
@@ -537,7 +656,7 @@ var _ = Describe("remove", func() {
 			&fdbv1beta2.FoundationDBCluster{
 				Spec: fdbv1beta2.FoundationDBClusterSpec{
 					AutomationOptions: fdbv1beta2.FoundationDBClusterAutomationOptions{
-						UseLocalitiesForExclusion: ptr.To(true),
+						UseLocalitiesForExclusion: new(true),
 					},
 				},
 				Status: fdbv1beta2.FoundationDBClusterStatus{
@@ -652,7 +771,7 @@ var _ = Describe("remove", func() {
 		func(cluster *fdbv1beta2.FoundationDBCluster, missingProcessGroupID fdbv1beta2.ProcessGroupID, expected []fdbv1beta2.ProcessAddress) {
 			status := statusForAllProcessGroups(cluster)
 			delete(status.Cluster.Processes, missingProcessGroupID)
-			_, addresses := getAddressesToValidateBeforeRemoval(logr.Discard(), cluster, status)
+			_, addresses, _ := getAddressesToValidateBeforeRemoval(logr.Discard(), cluster, status)
 			Expect(addresses).To(ConsistOf(expected))
 		},
 		Entry(
@@ -714,6 +833,92 @@ var _ = Describe("remove", func() {
 			nil,
 		),
 	)
+
+	When("the IP address of a removed process group is reused by another process group", func() {
+		var cluster *fdbv1beta2.FoundationDBCluster
+		var status *fdbv1beta2.FoundationDBStatus
+
+		BeforeEach(func() {
+			cluster = &fdbv1beta2.FoundationDBCluster{
+				Spec: fdbv1beta2.FoundationDBClusterSpec{
+					Version: fdbv1beta2.Versions.Default.String(),
+				},
+				Status: fdbv1beta2.FoundationDBClusterStatus{
+					ProcessGroups: []*fdbv1beta2.ProcessGroupStatus{
+						{
+							ProcessGroupID:     "log-1",
+							ProcessClass:       fdbv1beta2.ProcessClassLog,
+							Addresses:          []string{"192.0.0.1"},
+							RemovalTimestamp:   &metav1.Time{Time: time.Now()},
+							ExclusionTimestamp: &metav1.Time{Time: time.Now()},
+						},
+						{
+							ProcessGroupID: "stateless-1",
+							ProcessClass:   fdbv1beta2.ProcessClassStateless,
+							Addresses:      []string{"192.0.0.1"},
+						},
+					},
+				},
+			}
+			status = statusForAllProcessGroups(cluster)
+			delete(status.Cluster.Processes, "log-1")
+			stateless := status.Cluster.Processes["stateless-1"]
+			stateless.Address = fdbv1beta2.ProcessAddress{IPAddress: net.ParseIP("192.0.0.1")}
+			status.Cluster.Processes["stateless-1"] = stateless
+		})
+
+		It("should only validate the locality of the process group", func() {
+			_, addresses, _ := getAddressesToValidateBeforeRemoval(logr.Discard(), cluster, status)
+			Expect(addresses).To(ConsistOf(
+				fdbv1beta2.ProcessAddress{StringAddress: "locality_instance_id:log-1"},
+			))
+		})
+
+		When("locality based exclusions are disabled", func() {
+			BeforeEach(func() {
+				cluster.Spec.AutomationOptions.UseLocalitiesForExclusion = new(false)
+			})
+
+			It("should still validate the address", func() {
+				_, addresses, _ := getAddressesToValidateBeforeRemoval(
+					logr.Discard(),
+					cluster,
+					status,
+				)
+				Expect(addresses).To(ConsistOf(
+					fdbv1beta2.ProcessAddress{IPAddress: net.ParseIP("192.0.0.1")},
+				))
+			})
+		})
+
+		When(
+			"a process of the removed process group still reports with the same IP address",
+			func() {
+				BeforeEach(func() {
+					// Without the exclusion timestamp the address is always validated.
+					cluster.Status.ProcessGroups[0].ExclusionTimestamp = nil
+					status.Cluster.Processes["log-1-2"] = fdbv1beta2.FoundationDBStatusProcessInfo{
+						Address: fdbv1beta2.ProcessAddress{IPAddress: net.ParseIP("192.0.0.1")},
+						Locality: map[string]string{
+							fdbv1beta2.FDBLocalityInstanceIDKey: "log-1",
+						},
+					}
+				})
+
+				It("should still validate the address", func() {
+					_, addresses, _ := getAddressesToValidateBeforeRemoval(
+						logr.Discard(),
+						cluster,
+						status,
+					)
+					Expect(addresses).To(ConsistOf(
+						fdbv1beta2.ProcessAddress{StringAddress: "locality_instance_id:log-1"},
+						fdbv1beta2.ProcessAddress{IPAddress: net.ParseIP("192.0.0.1")},
+					))
+				})
+			},
+		)
+	})
 })
 
 // statusForAllProcessGroups builds a synthetic FoundationDBStatus that contains a process
@@ -736,4 +941,15 @@ func statusForAllProcessGroups(
 			Processes: processes,
 		},
 	}
+}
+
+// excludeFailingAdminClient is an admin client that fails every exclusion. It is used for tests that only care about the
+// safety checks before an exclusion is issued and that must not depend on the result of an exclusion.
+type excludeFailingAdminClient struct {
+	fdbadminclient.AdminClient
+}
+
+// ExcludeProcesses always returns an error.
+func (excludeFailingAdminClient) ExcludeProcesses([]fdbv1beta2.ProcessAddress) error {
+	return errors.New("exclusion failed")
 }

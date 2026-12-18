@@ -70,16 +70,30 @@ func (c updateStatus) reconcile(
 	processMap := make(map[fdbv1beta2.ProcessGroupID][]fdbv1beta2.FoundationDBStatusProcessInfo)
 
 	if databaseStatus == nil {
-		var err error
-		databaseStatus, err = r.getStatusFromClusterOrDummyStatus(logger, cluster)
+		// If the status was cached for this reconciliation loop and the fetch failed, we don't try to fetch it again.
+		err := statusFetchErrorFromContext(ctx)
+		if err == nil {
+			databaseStatus, err = r.getStatusFromClusterOrDummyStatus(logger, cluster)
+		}
 		if err != nil {
 			// When the status cannot be fetched, we have to assume that the cluster is unavailable and unhealthy.
 			cluster.Status.Health.Available = false
 			cluster.Status.Health.Healthy = false
+			// The conditions of the process groups that only depend on Kubernetes resources (e.g. missing or failing
+			// Pods and tainted nodes) don't require the machine-readable status. We refresh them to make sure the
+			// information in the cluster status doesn't get stale while the database is unavailable.
+			refreshErr := refreshKubernetesOnlyProcessGroupConditions(ctx, r, logger, cluster)
+			if refreshErr != nil {
+				logger.Info(
+					"could not refresh process group conditions without machine-readable status",
+					"error",
+					refreshErr.Error(),
+				)
+			}
+
 			// Only update the status if it was changed.
-			if originalStatus.Health.Available != cluster.Status.Health.Available ||
-				originalStatus.Health.Healthy != cluster.Status.Health.Healthy {
-				logger.Info("database was marked as unavailable.")
+			if !equality.Semantic.DeepEqual(cluster.Status, *originalStatus) {
+				logger.Info("database status could not be fetched, updating the cluster status.")
 				// We ignore the error here since the controller will requeue anyways.
 				_ = r.updateOrApply(ctx, cluster)
 			}
@@ -121,6 +135,8 @@ func (c updateStatus) reconcile(
 		}
 	}
 	clusterStatus.RunningVersion = version
+	// Update the monitor version, which is the monitorVersion of the main container or the cluster version as fallback.
+	clusterStatus.MonitorVersion = cluster.GetMonitorVersionOrDefault()
 	// We update the running version of the cluster status here to make sure that the Pod Spec hash and other things
 	// are properly calculated based on the current observed running version. If we don't update the running version
 	// here, we could see a race condition where the updateStatus sub-reconciler runs for the first time after an upgrade
@@ -410,7 +426,10 @@ func checkAndSetProcessStatus(
 		}
 	}
 
-	versionCompatibleUpgrade := cluster.VersionCompatibleUpgradeInProgress()
+	// If the main container image is pinned, the processes are restarted in-place with the binary of the sidecar. This
+	// means that the processes of all Pods must be restarted and the mixed set of versions is not a valid state.
+	versionCompatibleUpgrade := cluster.VersionCompatibleUpgradeInProgress() &&
+		!cluster.PinnedImageDiffersFromVersion()
 	imageType := internal.GetImageType(pod)
 	for processNumber := 1; processNumber <= processCount; processNumber++ {
 		// If the process status is present under the process group ID take that information, otherwise check if there
@@ -523,7 +542,8 @@ func checkAndSetProcessStatus(
 			}
 
 			// If the `EmptyMonitorConf` is set, the commandline is by definition wrong since there should be no running processes.
-			if !(commandLine == process.CommandLine && versionMatch && !cluster.Spec.Buggify.EmptyMonitorConf) {
+			if commandLine != process.CommandLine || !versionMatch ||
+				cluster.Spec.Buggify.EmptyMonitorConf {
 				logger.Info("IncorrectProcess",
 					"expected", commandLine, "got", process.CommandLine,
 					"expectedVersion", cluster.Spec.Version,
@@ -671,7 +691,7 @@ func validateProcessGroups(
 		)
 
 		// This handles the case where the Pod has a DeletionTimestamp and should be deleted.
-		if !pod.ObjectMeta.DeletionTimestamp.IsZero() {
+		if !pod.DeletionTimestamp.IsZero() {
 			// If the ProcessGroup is marked for removal and is excluded, we can put the status into ResourcesTerminating.
 			if processGroup.IsMarkedForRemoval() && processGroup.IsExcluded() {
 				processGroup.UpdateCondition(fdbv1beta2.ResourcesTerminating, true)
@@ -681,7 +701,7 @@ func validateProcessGroups(
 			// if a Pod is marked for terminating (e.g. node failure) but the process itself is still reporting to the
 			// cluster. We only set this condition if the Pod is in this state for GetFailedPodDuration(), the default
 			// here is 5 minutes.
-			if pod.ObjectMeta.DeletionTimestamp.Add(cluster.GetFailedPodDuration()).
+			if pod.DeletionTimestamp.Add(cluster.GetFailedPodDuration()).
 				Before(time.Now()) {
 				processGroup.UpdateCondition(fdbv1beta2.PodFailing, true)
 				continue
@@ -704,7 +724,7 @@ func validateProcessGroups(
 			status.ImageTypes = append(status.ImageTypes, imageType)
 		}
 
-		if pod.ObjectMeta.DeletionTimestamp.IsZero() && status.HasListenIPsForAllPods {
+		if pod.DeletionTimestamp.IsZero() && status.HasListenIPsForAllPods {
 			hasPodIP := false
 			for _, container := range pod.Spec.Containers {
 				if container.Name == fdbv1beta2.SidecarContainerName ||
@@ -784,8 +804,27 @@ func validateProcessGroup(
 		return err
 	}
 
+	// If the main container image is pinned the sidecar image is no longer part of the hash. Pods that were created before
+	// the image was pinned still have the full hash as annotation. If the Pod matches the full hash, the Pod is not
+	// outdated and only the annotation must be updated, otherwise the Pod would be recreated.
+	if cluster.UsePinnedMainContainerImage() &&
+		specHash != pod.Annotations[fdbv1beta2.LastSpecKey] {
+		err = updateLastSpecKeyForPinnedImage(
+			ctx,
+			r,
+			cluster,
+			processGroupStatus,
+			pod,
+			specHash,
+			logger,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
 	// Check here if the Pod spec matches the desired Pod spec.
-	incorrectPodSpec := specHash != pod.Annotations[fdbv1beta2.LastSpecKey]
+	incorrectPodSpec := !internal.PodHasDesiredSpec(cluster, pod, specHash)
 	if !incorrectPodSpec {
 		updated, err := r.PodLifecycleManager.PodIsUpdated(ctx, r, cluster, pod)
 		if err != nil {
@@ -851,7 +890,7 @@ func validateProcessGroup(
 			synced = false
 		}
 	} else {
-		synced = pod.ObjectMeta.Annotations[fdbv1beta2.LastConfigMapKey] == configMapHash
+		synced = pod.Annotations[fdbv1beta2.LastConfigMapKey] == configMapHash
 	}
 
 	processGroupStatus.UpdateCondition(fdbv1beta2.IncorrectConfigMap, !synced)
@@ -962,6 +1001,52 @@ func updateTaintCondition(
 	return nil
 }
 
+// refreshKubernetesOnlyProcessGroupConditions updates the process group conditions that can be determined without the
+// machine-readable status of the database, e.g. a missing or failing Pod or a tainted node. This allows the operator to
+// keep track of those conditions (and their timestamps) while the database is not reachable. Conditions that are derived
+// from the machine-readable status (e.g. missing processes) are not touched.
+//
+// Storage process groups are skipped, as the operator cannot determine if they are under maintenance without the
+// machine-readable status, and the conditions of a process group under maintenance would be misleading.
+func refreshKubernetesOnlyProcessGroupConditions(
+	ctx context.Context,
+	r *FoundationDBClusterReconciler,
+	logger logr.Logger,
+	cluster *fdbv1beta2.FoundationDBCluster,
+) error {
+	clusterStatus := fdbv1beta2.FoundationDBClusterStatus{
+		ProcessGroups: cluster.Status.ProcessGroups,
+		Health:        cluster.Status.Health,
+	}
+
+	err := refreshProcessGroupStatus(ctx, r, logger, cluster, &clusterStatus)
+	if err != nil {
+		return err
+	}
+	cluster.Status.ProcessGroups = clusterStatus.ProcessGroups
+
+	configMap, err := internal.GetConfigMap(cluster)
+	if err != nil {
+		return err
+	}
+
+	// The process groups are pointers, so the changes will be reflected in the cluster status.
+	clusterStatus.ProcessGroups = make(
+		[]*fdbv1beta2.ProcessGroupStatus,
+		0,
+		len(cluster.Status.ProcessGroups),
+	)
+	for _, processGroup := range cluster.Status.ProcessGroups {
+		if processGroup.ProcessClass == fdbv1beta2.ProcessClassStorage {
+			continue
+		}
+
+		clusterStatus.ProcessGroups = append(clusterStatus.ProcessGroups, processGroup)
+	}
+
+	return validateProcessGroups(ctx, r, cluster, &clusterStatus, nil, configMap, logger, "")
+}
+
 func checkIfNodeHasTaintsAndUpdateConditions(
 	logger logr.Logger,
 	taints []corev1.Taint,
@@ -974,6 +1059,7 @@ func checkIfNodeHasTaintsAndUpdateConditions(
 		hasExactMatch := hasExactMatchedTaintKey(
 			cluster.Spec.AutomationOptions.Replacements.TaintReplacementOptions,
 			taint.Key,
+			processGroup.ProcessClass,
 		)
 		for _, taintConfiguredKey := range cluster.Spec.AutomationOptions.Replacements.TaintReplacementOptions {
 			taintConfiguredKeyString := ptr.Deref(taintConfiguredKey.Key, "")
@@ -989,9 +1075,14 @@ func checkIfNodeHasTaintsAndUpdateConditions(
 				logger.Info("Taint is not properly set", "Taint", taint)
 				continue
 			}
-			// If a wildcard is specified as key, it will be used as default value, except there is an exact match defined for the taint key.
+			// Use the wildcard as the default unless an exact key matches this process class.
 			if (hasExactMatch && taint.Key != taintConfiguredKeyString) ||
 				(!hasExactMatch && taintConfiguredKeyString != "*") {
+				continue
+			}
+
+			if len(taintConfiguredKey.ProcessClasses) > 0 &&
+				!slices.Contains(taintConfiguredKey.ProcessClasses, processGroup.ProcessClass) {
 				continue
 			}
 
@@ -1004,11 +1095,11 @@ func checkIfNodeHasTaintsAndUpdateConditions(
 					"TaintValue", taint.Value,
 					"TaintEffect", taint.Effect)
 				// Update nodeTaintDetectedTime here to make sure we are not hitting a nil pointer below.
-				nodeTaintDetectedTime = ptr.To(time.Now().Unix())
+				nodeTaintDetectedTime = new(time.Now().Unix())
 			}
 
 			// Use node taint's timestamp as the NodeTaintDetected condition's starting time.
-			if !taint.TimeAdded.IsZero() && taint.TimeAdded.Time.Unix() < *nodeTaintDetectedTime {
+			if !taint.TimeAdded.IsZero() && taint.TimeAdded.Unix() < *nodeTaintDetectedTime {
 				logger.Info("Update NodeTaintDetected condition",
 					"TaintKey", taint.Key,
 					"TaintValue", taint.Value,
@@ -1020,7 +1111,7 @@ func checkIfNodeHasTaintsAndUpdateConditions(
 					taint.TimeAdded.Unix(),
 				)
 				// Update the current timestamp with the new value.
-				nodeTaintDetectedTime = ptr.To(taint.TimeAdded.Unix())
+				nodeTaintDetectedTime = new(taint.TimeAdded.Unix())
 			}
 
 			// If the process group already has the NodeTaintReplacing condition we can skip any further work.
@@ -1221,9 +1312,15 @@ func getRunningVersion(
 func hasExactMatchedTaintKey(
 	taintReplacementOptions []fdbv1beta2.TaintReplacementOption,
 	nodeTaintKey string,
+	processClass fdbv1beta2.ProcessClass,
 ) bool {
 	for _, configuredTaintKey := range taintReplacementOptions {
 		if configuredTaintKey.Key == nil {
+			continue
+		}
+
+		if len(configuredTaintKey.ProcessClasses) > 0 &&
+			!slices.Contains(configuredTaintKey.ProcessClasses, processClass) {
 			continue
 		}
 
@@ -1235,10 +1332,12 @@ func hasExactMatchedTaintKey(
 	return false
 }
 
-// getFaultDomainFromProcesses returns the fault domain from the process information slice.
-func getFaultDomainFromProcesses(processes []fdbv1beta2.FoundationDBStatusProcessInfo) string {
+// getFaultDomainAndHostFromProcesses returns the fault domain and the host (machineid) from the process information slice.
+func getFaultDomainAndHostFromProcesses(
+	processes []fdbv1beta2.FoundationDBStatusProcessInfo,
+) (string, string) {
 	if len(processes) == 1 {
-		return processes[0].Locality[fdbv1beta2.FDBLocalityZoneIDKey]
+		return processes[0].Locality[fdbv1beta2.FDBLocalityZoneIDKey], processes[0].Locality[fdbv1beta2.FDBLocalityMachineIDKey]
 	}
 
 	// If we find more than one process with the same process group ID, we might have a case were one process was restarted
@@ -1250,6 +1349,7 @@ func getFaultDomainFromProcesses(processes []fdbv1beta2.FoundationDBStatusProces
 		}
 
 		for _, process := range processes {
+			// The assumption here is that if the process has the zoneid set, the machineid should also be set.
 			_, hasZone := process.Locality[fdbv1beta2.FDBLocalityZoneIDKey]
 			if !hasZone {
 				continue
@@ -1262,10 +1362,10 @@ func getFaultDomainFromProcesses(processes []fdbv1beta2.FoundationDBStatusProces
 			latestProcess = process
 		}
 
-		return latestProcess.Locality[fdbv1beta2.FDBLocalityZoneIDKey]
+		return latestProcess.Locality[fdbv1beta2.FDBLocalityZoneIDKey], latestProcess.Locality[fdbv1beta2.FDBLocalityMachineIDKey]
 	}
 
-	return ""
+	return "", ""
 }
 
 // updateFaultDomains will update the process groups fault domain, based on the last seen zone id in the cluster status.
@@ -1286,23 +1386,71 @@ func updateFaultDomains(
 		)
 		if len(processes) == 0 {
 			logger.Info(
-				"skip updating fault domain for process group with missing process in FoundationDB cluster status",
+				"skip updating fault domain and host for process group with missing process in FoundationDB cluster status",
 				"processGroupID",
 				processGroup.ProcessGroupID,
 			)
 			continue
 		}
 
-		faultDomain := getFaultDomainFromProcesses(processes)
+		faultDomain, host := getFaultDomainAndHostFromProcesses(processes)
 		if faultDomain == "" {
 			logger.Info(
 				"skip updating fault domain for process group with missing zoneid",
 				"processGroupID",
 				processGroup.ProcessGroupID,
 			)
-			continue
+		} else {
+			status.ProcessGroups[idx].FaultDomain = fdbv1beta2.FaultDomain(faultDomain)
 		}
 
-		status.ProcessGroups[idx].FaultDomain = fdbv1beta2.FaultDomain(faultDomain)
+		if host == "" {
+			logger.Info(
+				"skip updating host for process group with missing machineid",
+				"processGroupID",
+				processGroup.ProcessGroupID,
+			)
+		} else {
+			status.ProcessGroups[idx].Machine = fdbv1beta2.Machine(host)
+		}
 	}
+}
+
+// updateLastSpecKeyForPinnedImage updates the last applied spec annotation of the Pod to the provided hash, if the
+// annotation matches the hash of the full spec. The full spec includes the sidecar image, which is not part of the hash
+// if the main container image is pinned.
+func updateLastSpecKeyForPinnedImage(
+	ctx context.Context,
+	r *FoundationDBClusterReconciler,
+	cluster *fdbv1beta2.FoundationDBCluster,
+	processGroupStatus *fdbv1beta2.ProcessGroupStatus,
+	pod *corev1.Pod,
+	specHash string,
+	logger logr.Logger,
+) error {
+	fullSpecHash, err := internal.GetFullPodSpecHash(cluster, processGroupStatus)
+	if err != nil {
+		return err
+	}
+
+	if pod.Annotations[fdbv1beta2.LastSpecKey] != fullSpecHash {
+		return nil
+	}
+
+	logger.Info(
+		"Updating last applied spec annotation for pinned main container image",
+		"processGroupID", processGroupStatus.ProcessGroupID,
+		"currentSpecHash", fullSpecHash,
+		"desiredSpecHash", specHash,
+	)
+	updatedPod := pod.DeepCopy()
+	updatedPod.Annotations[fdbv1beta2.LastSpecKey] = specHash
+	err = r.PodLifecycleManager.UpdateMetadata(ctx, r, cluster, updatedPod)
+	if err != nil {
+		return err
+	}
+
+	pod.Annotations[fdbv1beta2.LastSpecKey] = specHash
+
+	return nil
 }
