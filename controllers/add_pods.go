@@ -64,18 +64,38 @@ func (a addPods) reconcile(
 		return &requeue{curError: err}
 	}
 
+	// The replacement can precede the retiring pod in status. Update all labels
+	// before creating any pods so spread constraints can count the survivors.
+	var missing []*fdbv1beta2.ProcessGroupStatus
+	blocked := make(map[fdbv1beta2.ProcessClass]bool)
+	var labelErr error
 	for _, processGroup := range cluster.Status.ProcessGroups {
-		_, err := r.PodLifecycleManager.GetPod(ctx, r, cluster, processGroup.GetPodName(cluster))
-		// If no error is returned the Pod exists
-		if err == nil {
+		pod, err := r.PodLifecycleManager.GetPod(ctx, r, cluster, processGroup.GetPodName(cluster))
+		if k8serrors.IsNotFound(err) {
+			missing = append(missing, processGroup)
 			continue
 		}
-
-		// Ignore the is not found error, as we are checking here if we should create Pods.
-		if !k8serrors.IsNotFound(err) {
+		if err != nil {
 			return &requeue{curError: err}
 		}
+		if processGroup.IsMarkedForRemoval() &&
+			pod.Labels[fdbv1beta2.MarkedForRemovalLabel] != "true" {
+			if pod.Labels == nil {
+				pod.Labels = make(map[string]string)
+			}
+			pod.Labels[fdbv1beta2.MarkedForRemovalLabel] = "true"
+			if err := r.PodLifecycleManager.UpdateMetadata(ctx, r, cluster, pod); err != nil {
+				// A failed update for one class must not prevent other classes from recovering.
+				blocked[processGroup.ProcessClass] = true
+				labelErr = fmt.Errorf("labeling retiring pod %s: %w", pod.Name, err)
+			}
+		}
+	}
 
+	for _, processGroup := range missing {
+		if blocked[processGroup.ProcessClass] {
+			continue
+		}
 		// If this process group is marked for removal, we normally don't want to spin it back up
 		// again. However, in a downscaling scenario, it could be that this is a storage node that
 		// is still draining its data onto another one. Therefore, we only want to leave it off
@@ -153,5 +173,8 @@ func (a addPods) reconcile(
 		}
 	}
 
+	if labelErr != nil {
+		return &requeue{curError: labelErr}
+	}
 	return nil
 }
