@@ -1499,9 +1499,9 @@ var _ = Describe("Localities", func() {
 
 	DescribeTable("ShrinkSelectionConstraint",
 		func(mode fdbv1beta2.RedundancyMode, expected ProcessSelectionConstraint) {
-			cluster := &fdbv1beta2.FoundationDBCluster{}
-			cluster.Spec.DatabaseConfiguration.RedundancyMode = mode
-			Expect(ShrinkSelectionConstraint(cluster)).To(Equal(expected))
+			testCluster := &fdbv1beta2.FoundationDBCluster{}
+			testCluster.Spec.DatabaseConfiguration.RedundancyMode = mode
+			Expect(ShrinkSelectionConstraint(testCluster)).To(Equal(expected))
 		},
 		Entry("double redundancy uses the default constraint",
 			fdbv1beta2.RedundancyModeDouble,
