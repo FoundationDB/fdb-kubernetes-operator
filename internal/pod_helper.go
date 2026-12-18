@@ -107,6 +107,19 @@ func GetPodSpecHash(
 	return GetJSONHash(spec)
 }
 
+// GetJSONHash serializes an object to JSON and takes a hash of the resulting
+// JSON.
+func GetJSONHash(object any) (string, error) {
+	hash := sha256.New()
+	encoder := json.NewEncoder(hash)
+	err := encoder.Encode(object)
+	if err != nil {
+		return "", err
+	}
+	specHash := hash.Sum(make([]byte, 0))
+	return hex.EncodeToString(specHash), nil
+}
+
 // PodGenerationHashLength is the number of hex characters returned by
 // GetPodGenerationHash — fits under Kubernetes' 63-char label value limit
 // while giving 64 bits of entropy.
@@ -137,19 +150,6 @@ func GetPodGenerationHash(
 		return "", err
 	}
 	return hash[:PodGenerationHashLength], nil
-}
-
-// GetJSONHash serializes an object to JSON and takes a hash of the resulting
-// JSON.
-func GetJSONHash(object any) (string, error) {
-	hash := sha256.New()
-	encoder := json.NewEncoder(hash)
-	err := encoder.Encode(object)
-	if err != nil {
-		return "", err
-	}
-	specHash := hash.Sum(make([]byte, 0))
-	return hex.EncodeToString(specHash), nil
 }
 
 // GetPodLabels creates the labels that we will apply to a Pod
