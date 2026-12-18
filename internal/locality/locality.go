@@ -199,6 +199,30 @@ type ProcessSelectionConstraint struct {
 	HardLimits map[string]int
 }
 
+// usesDataHalls returns true if the cluster runs in three_data_hall mode or its fallback.
+func usesDataHalls(cluster *fdbv1beta2.FoundationDBCluster) bool {
+	mode := cluster.Spec.DatabaseConfiguration.RedundancyMode
+	return mode == fdbv1beta2.RedundancyModeThreeDataHall ||
+		mode == fdbv1beta2.RedundancyModeThreeDataHallFallback
+}
+
+// ShrinkSelectionConstraint returns the constraint for choosing the processes that remain
+// after a shrink. With data halls, the data hall comes first so that the remaining processes
+// stay balanced across the data halls. Otherwise it returns the default constraint.
+func ShrinkSelectionConstraint(cluster *fdbv1beta2.FoundationDBCluster) ProcessSelectionConstraint {
+	if !usesDataHalls(cluster) {
+		return ProcessSelectionConstraint{}
+	}
+
+	return ProcessSelectionConstraint{
+		Fields: []string{
+			fdbv1beta2.FDBLocalityDataHallKey,
+			fdbv1beta2.FDBLocalityZoneIDKey,
+			fdbv1beta2.FDBLocalityDCIDKey,
+		},
+	}
+}
+
 // ChooseDistributedProcesses recruits a maximally well-distributed set of processes from a set of potential candidates.
 func ChooseDistributedProcesses(
 	cluster *fdbv1beta2.FoundationDBCluster,
@@ -214,8 +238,7 @@ func ChooseDistributedProcesses(
 	fields := constraint.Fields
 	if len(fields) == 0 {
 		fields = []string{fdbv1beta2.FDBLocalityZoneIDKey}
-		if (cluster.Spec.DatabaseConfiguration.RedundancyMode == fdbv1beta2.RedundancyModeThreeDataHall) ||
-			(cluster.Spec.DatabaseConfiguration.RedundancyMode == fdbv1beta2.RedundancyModeThreeDataHallFallback) {
+		if usesDataHalls(cluster) {
 			fields = append(fields, fdbv1beta2.FDBLocalityDataHallKey)
 		}
 		fields = append(fields, fdbv1beta2.FDBLocalityDCIDKey)
@@ -223,7 +246,6 @@ func ChooseDistributedProcesses(
 
 	chosenCounts := make(map[string]map[string]int, len(fields))
 	hardLimits := make(map[string]int, len(fields))
-	currentLimits := make(map[string]int, len(fields))
 
 	if constraint.HardLimits != nil {
 		maps.Copy(hardLimits, constraint.HardLimits)
@@ -234,16 +256,15 @@ func ChooseDistributedProcesses(
 		if hardLimits[field] == 0 {
 			hardLimits[field] = count
 		}
-		currentLimits[field] = 1
 	}
 
 	// Sort the processes to ensure a deterministic result.
 	sortLocalities(primaryDC, processes)
 
 	for len(chosen) < count {
-		choseAny := false
+		bestIdx := -1
 
-		for _, process := range processes {
+		for i, process := range processes {
 			if chosenIDs[process.ID] {
 				continue
 			}
@@ -251,7 +272,7 @@ func ChooseDistributedProcesses(
 			eligible := true
 			for _, field := range fields {
 				value := process.LocalityData[field]
-				if chosenCounts[field][value] >= currentLimits[field] {
+				if chosenCounts[field][value] >= hardLimits[field] {
 					eligible = false
 					break
 				}
@@ -261,38 +282,27 @@ func ChooseDistributedProcesses(
 				continue
 			}
 
-			chosen = append(chosen, process)
-			chosenIDs[process.ID] = true
-
-			choseAny = true
-
-			for _, field := range fields {
-				value := process.LocalityData[field]
-				chosenCounts[field][value]++
-			}
-
-			if len(chosen) == count {
-				break
+			if bestIdx == -1 ||
+				isBetterCandidate(process, processes[bestIdx], fields, chosenCounts) {
+				bestIdx = i
 			}
 		}
 
-		if !choseAny {
-			incrementedLimits := false
-			for _, field := range slices.Backward(fields) {
-				if currentLimits[field] < hardLimits[field] {
-					currentLimits[field]++
-					incrementedLimits = true
-					break
-				}
+		if bestIdx == -1 {
+			return chosen, notEnoughProcessesError{
+				Desired: count,
+				Chosen:  len(chosen),
+				Options: processes,
 			}
+		}
 
-			if !incrementedLimits {
-				return chosen, notEnoughProcessesError{
-					Desired: count,
-					Chosen:  len(chosen),
-					Options: processes,
-				}
-			}
+		best := processes[bestIdx]
+		chosen = append(chosen, best)
+		chosenIDs[best.ID] = true
+
+		for _, field := range fields {
+			value := best.LocalityData[field]
+			chosenCounts[field][value]++
 		}
 	}
 
@@ -305,6 +315,25 @@ func ChooseDistributedProcesses(
 	}
 
 	return chosen, nil
+}
+
+// isBetterCandidate returns true if candidate has a strictly lower chosen count than best
+// at the highest-priority locality field where their counts differ.
+func isBetterCandidate(
+	candidate Info,
+	best Info,
+	fields []string,
+	chosenCounts map[string]map[string]int,
+) bool {
+	for _, field := range fields {
+		candidateCount := chosenCounts[field][candidate.LocalityData[field]]
+		bestCount := chosenCounts[field][best.LocalityData[field]]
+		if candidateCount != bestCount {
+			return candidateCount < bestCount
+		}
+	}
+
+	return false
 }
 
 // GetHardLimits returns the distribution of localities.
