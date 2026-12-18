@@ -172,8 +172,11 @@ var _ = Describe("add_pods", func() {
 			When("the label update fails", func() {
 				BeforeEach(func() {
 					clusterReconciler.Client = interceptor.NewClient(k8sClient, interceptor.Funcs{
-						Update: func(context.Context, client.WithWatch, client.Object, ...client.UpdateOption) error {
-							return errors.New("label update failed")
+						Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+							if obj.GetName() == retiring.GetPodName(cluster) {
+								return errors.New("label update failed")
+							}
+							return c.Update(ctx, obj, opts...)
 						},
 					})
 				})
@@ -184,8 +187,12 @@ var _ = Describe("add_pods", func() {
 					Expect(newPods.Items).To(HaveLen(len(initialPods.Items)))
 				})
 
-				When("a stateless pod is also missing", func() {
+				When("another storage pod is retiring and a stateless pod is missing", func() {
+					var other *fdbv1beta2.ProcessGroupStatus
+
 					BeforeEach(func() {
+						other = cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage)[2]
+						other.MarkForRemoval()
 						cluster.Status.ProcessGroups = append(
 							cluster.Status.ProcessGroups,
 							fdbv1beta2.NewProcessGroupStatus(
@@ -196,8 +203,15 @@ var _ = Describe("add_pods", func() {
 						)
 					})
 
-					It("still creates the stateless pod", func() {
+					It("labels the other retiring pod and still creates the stateless pod", func() {
 						Expect(requeue).NotTo(BeNil())
+						Expect(newPods.Items).To(ContainElement(And(
+							HaveField("Name", other.GetPodName(cluster)),
+							HaveField(
+								"Labels",
+								HaveKeyWithValue(fdbv1beta2.MarkedForRemovalLabel, "true"),
+							),
+						)))
 						Expect(newPods.Items).To(HaveLen(len(initialPods.Items) + 1))
 						Expect(newPods.Items).To(ContainElement(HaveField(
 							"Labels",

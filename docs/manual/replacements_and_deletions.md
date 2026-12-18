@@ -41,6 +41,9 @@ matchExpressions:
     operator: DoesNotExist
 ```
 
+Changing the selector changes the pod template and can trigger a rolling update of existing pods.
+Allow that update to finish before requesting a replacement.
+
 For example, with three storage pods in each of three zones, marking a pod in A leaves counts of 2, 3 and 3.
 With `maxSkew: 1` and `DoNotSchedule`, only A satisfies the zone constraint while all three zones are eligible.
 If you also spread pods across hostnames, apply the expression to both selectors.
