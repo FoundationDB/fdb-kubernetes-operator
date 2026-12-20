@@ -29,7 +29,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/utils/ptr"
 )
 
 var _ = Describe("add_pods", func() {
@@ -163,7 +162,7 @@ var _ = Describe("add_pods", func() {
 
 		When("the pod-template-generation label is enabled", func() {
 			BeforeEach(func() {
-				cluster.Spec.LabelConfig.IncludePodTemplateGenerationLabel = ptr.To(true)
+				cluster.Spec.LabelConfig.IncludePodTemplateGenerationLabel = new(true)
 			})
 
 			It("should stamp the created pod with the generation hash", func() {

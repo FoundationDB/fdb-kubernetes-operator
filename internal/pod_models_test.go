@@ -212,7 +212,7 @@ var _ = Describe("pod_models", func() {
 
 			Context("with the pod-template-generation label opted in", func() {
 				BeforeEach(func() {
-					cluster.Spec.LabelConfig.IncludePodTemplateGenerationLabel = ptr.To(true)
+					cluster.Spec.LabelConfig.IncludePodTemplateGenerationLabel = new(true)
 					pod, err = GetPod(
 						cluster,
 						GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 1),
@@ -252,37 +252,45 @@ var _ = Describe("pod_models", func() {
 						NotTo(Equal(pod.ObjectMeta.Labels[fdbv1beta2.PodTemplateGenerationLabel]))
 				})
 
-				It("should set the removal sentinel for a process group marked for removal", func() {
-					processGroup := GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 1)
-					processGroup.MarkForRemoval()
-					// Mirror how addPods feeds GetPod: the process group is an
-					// element of cluster.Status.ProcessGroups.
-					cluster.Status.ProcessGroups = []*fdbv1beta2.ProcessGroupStatus{processGroup}
+				It(
+					"should set the removal sentinel for a process group marked for removal",
+					func() {
+						processGroup := GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 1)
+						processGroup.MarkForRemoval()
+						// Mirror how addPods feeds GetPod: the process group is an
+						// element of cluster.Status.ProcessGroups.
+						cluster.Status.ProcessGroups = []*fdbv1beta2.ProcessGroupStatus{
+							processGroup,
+						}
 
-					doomedPod, removalErr := GetPod(cluster, processGroup)
-					Expect(removalErr).NotTo(HaveOccurred())
-					Expect(doomedPod.ObjectMeta.Labels).To(HaveKeyWithValue(
-						fdbv1beta2.PodTemplateGenerationLabel,
-						fdbv1beta2.PodTemplateGenerationRemovalValue,
-					))
-				})
+						doomedPod, removalErr := GetPod(cluster, processGroup)
+						Expect(removalErr).NotTo(HaveOccurred())
+						Expect(doomedPod.ObjectMeta.Labels).To(HaveKeyWithValue(
+							fdbv1beta2.PodTemplateGenerationLabel,
+							fdbv1beta2.PodTemplateGenerationRemovalValue,
+						))
+					},
+				)
 
-				It("should set the removal sentinel for a process group listed in spec.processGroupsToRemove before status is marked", func() {
-					processGroup := GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 1)
-					// Spec lists it for removal, but the status removal timestamp
-					// is NOT yet set (the addPods-before-updateStatus window).
-					cluster.Spec.ProcessGroupsToRemove = []fdbv1beta2.ProcessGroupID{
-						processGroup.ProcessGroupID,
-					}
-					Expect(processGroup.IsMarkedForRemoval()).To(BeFalse())
+				It(
+					"should set the removal sentinel for a process group listed in spec.processGroupsToRemove before status is marked",
+					func() {
+						processGroup := GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 1)
+						// Spec lists it for removal, but the status removal timestamp
+						// is NOT yet set (the addPods-before-updateStatus window).
+						cluster.Spec.ProcessGroupsToRemove = []fdbv1beta2.ProcessGroupID{
+							processGroup.ProcessGroupID,
+						}
+						Expect(processGroup.IsMarkedForRemoval()).To(BeFalse())
 
-					doomedPod, removalErr := GetPod(cluster, processGroup)
-					Expect(removalErr).NotTo(HaveOccurred())
-					Expect(doomedPod.ObjectMeta.Labels).To(HaveKeyWithValue(
-						fdbv1beta2.PodTemplateGenerationLabel,
-						fdbv1beta2.PodTemplateGenerationRemovalValue,
-					))
-				})
+						doomedPod, removalErr := GetPod(cluster, processGroup)
+						Expect(removalErr).NotTo(HaveOccurred())
+						Expect(doomedPod.ObjectMeta.Labels).To(HaveKeyWithValue(
+							fdbv1beta2.PodTemplateGenerationLabel,
+							fdbv1beta2.PodTemplateGenerationRemovalValue,
+						))
+					},
+				)
 			})
 
 			Context("with the pod-template-generation label disabled (default)", func() {
@@ -295,7 +303,9 @@ var _ = Describe("pod_models", func() {
 				})
 
 				It("should not set the pod-template-generation label", func() {
-					Expect(pod.ObjectMeta.Labels).NotTo(HaveKey(fdbv1beta2.PodTemplateGenerationLabel))
+					Expect(
+						pod.ObjectMeta.Labels,
+					).NotTo(HaveKey(fdbv1beta2.PodTemplateGenerationLabel))
 				})
 			})
 		})

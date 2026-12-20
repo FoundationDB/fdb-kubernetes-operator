@@ -30,7 +30,6 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 )
 
 var _ = Describe("pod_helper", func() {
@@ -1239,7 +1238,7 @@ var _ = Describe("pod_helper", func() {
 			),
 			Entry("AutomationOptions change does NOT rotate",
 				func(c *fdbv1beta2.FoundationDBCluster) {
-					c.Spec.AutomationOptions.MaxConcurrentReplacements = ptr.To(99)
+					c.Spec.AutomationOptions.MaxConcurrentReplacements = new(99)
 				},
 				false,
 			),
