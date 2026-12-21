@@ -1722,7 +1722,8 @@ var _ = Describe("Operator", Label("e2e", "pr"), func() {
 		},
 	)
 
-	When("the pod template generation label is enabled", func() {
+	// TODO (johscheuer): enable this test once the CI cluster's CRD supports includePodTemplateGenerationLabel.
+	PWhen("the pod template generation label is enabled", func() {
 		var initialSetting *bool
 		var originalStorageNames map[string]bool
 		var podToReplace corev1.Pod
@@ -1759,8 +1760,12 @@ var _ = Describe("Operator", Label("e2e", "pr"), func() {
 		It(
 			"should stamp recreated pods with the generation label but leave surviving pods untouched",
 			func(ctx SpecContext) {
+				// Apply the same pod template defaults as the reconciler without changing the cached cluster.
+				cluster := fdbCluster.GetCluster(ctx).DeepCopy()
+				Expect(internal.NormalizeClusterSpec(cluster, internal.DeprecationOptions{})).
+					To(Succeed())
 				expectedHash, err := internal.GetPodGenerationHash(
-					fdbCluster.GetCluster(ctx),
+					cluster,
 					fdbv1beta2.ProcessClassStorage,
 				)
 				Expect(err).NotTo(HaveOccurred())
