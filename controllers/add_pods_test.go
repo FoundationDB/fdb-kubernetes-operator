@@ -134,6 +134,8 @@ var _ = Describe("add_pods", func() {
 			var retiring *fdbv1beta2.ProcessGroupStatus
 
 			BeforeEach(func() {
+				clusterReconciler.EnableRetiringPodLabel = true
+				DeferCleanup(func() { clusterReconciler.EnableRetiringPodLabel = false })
 				groups := cluster.Status.ProcessGroups
 				retiring = cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage)[0]
 				retiring.MarkForRemoval()
@@ -178,6 +180,21 @@ var _ = Describe("add_pods", func() {
 							}
 							return c.Update(ctx, obj, opts...)
 						},
+					})
+				})
+
+				When("retiring pod labels are disabled", func() {
+					BeforeEach(func() {
+						clusterReconciler.EnableRetiringPodLabel = false
+						processGroupWithoutPod.MarkForRemoval()
+					})
+
+					It("recreates the draining pod without updating or adding labels", func() {
+						Expect(requeue).To(BeNil())
+						expectNewPodToHaveBeenCreated(initialPods, newPods, cluster, newProcessGroupID)
+						Expect(newPods.Items).To(HaveEach(HaveField(
+							"Labels", Not(HaveKey(fdbv1beta2.MarkedForRemovalLabel)),
+						)))
 					})
 				})
 
@@ -227,6 +244,8 @@ var _ = Describe("add_pods", func() {
 
 		When("the process group is being removed", func() {
 			BeforeEach(func() {
+				clusterReconciler.EnableRetiringPodLabel = true
+				DeferCleanup(func() { clusterReconciler.EnableRetiringPodLabel = false })
 				processGroupWithoutPod.MarkForRemoval()
 			})
 

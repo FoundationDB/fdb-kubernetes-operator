@@ -78,7 +78,7 @@ func (a addPods) reconcile(
 		if err != nil {
 			return &requeue{curError: err}
 		}
-		if processGroup.IsMarkedForRemoval() &&
+		if r.EnableRetiringPodLabel && processGroup.IsMarkedForRemoval() &&
 			pod.Labels[fdbv1beta2.MarkedForRemovalLabel] != "true" {
 			if pod.Labels == nil {
 				pod.Labels = make(map[string]string)
@@ -86,6 +86,8 @@ func (a addPods) reconcile(
 			pod.Labels[fdbv1beta2.MarkedForRemovalLabel] = "true"
 			if err := r.PodLifecycleManager.UpdateMetadata(ctx, r, cluster, pod); err != nil {
 				// A failed update for one class must not prevent other classes from recovering.
+				logger.Error(err, "Could not label retiring pod", "pod", pod.Name,
+					"processGroupID", processGroup.ProcessGroupID)
 				blocked[processGroup.ProcessClass] = true
 				labelErr = fmt.Errorf("labeling retiring pod %s: %w", pod.Name, err)
 			}
@@ -120,6 +122,10 @@ func (a addPods) reconcile(
 				),
 			)
 			return &requeue{curError: err}
+		}
+
+		if r.EnableRetiringPodLabel && processGroup.IsMarkedForRemoval() {
+			pod.Labels[fdbv1beta2.MarkedForRemovalLabel] = "true"
 		}
 
 		serverPerPod, err := internal.GetServersPerPodForPod(pod, processGroup.ProcessClass)

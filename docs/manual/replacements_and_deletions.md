@@ -31,7 +31,9 @@ Depending on the cluster size this can require a quota that is has double the ca
 ## Spreading replacement pods across zones
 
 When replacing a process group, the old pod can still be running when Kubernetes schedules its replacement.
-The operator labels pods marked for removal before creating new pods, including when it recreates a draining pod.
+Start the operator with `--enable-retiring-pod-label` to label pods marked for removal before creating new pods, including when it recreates a draining pod.
+The flag defaults to false and applies to all clusters managed by the operator.
+Turning it off stops label updates and retries without removing labels already on retiring pods.
 To count only the pods that will remain, add this expression to the existing label selector of each relevant topology spread constraint.
 Keep the cluster and process class labels in `matchLabels`.
 

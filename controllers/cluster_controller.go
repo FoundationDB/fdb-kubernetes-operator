@@ -105,6 +105,7 @@ type FoundationDBClusterReconciler struct {
 	Log                                         logr.Logger
 	EnableRestartIncompatibleProcesses          bool
 	ServerSideApply                             bool
+	EnableRetiringPodLabel                      bool
 	EnableRecoveryState                         bool
 	CacheDatabaseStatusForReconciliationDefault bool
 	ReplaceOnSecurityContextChange              bool

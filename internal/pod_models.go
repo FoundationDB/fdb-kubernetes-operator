@@ -140,9 +140,6 @@ func GetPod(
 		processGroup.ProcessGroupID,
 		specHash,
 	)
-	if processGroup.IsMarkedForRemoval() {
-		metadata.Labels[fdbv1beta2.MarkedForRemovalLabel] = "true"
-	}
 	metadata.Name = processGroup.GetPodName(cluster)
 	metadata.OwnerReferences = owner
 
