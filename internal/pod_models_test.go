@@ -239,7 +239,7 @@ var _ = Describe("pod_models", func() {
 					)
 					Expect(otherErr).NotTo(HaveOccurred())
 					Expect(other.ObjectMeta.Labels[fdbv1beta2.PodTemplateGenerationLabel]).
-						To(Equal(pod.ObjectMeta.Labels[fdbv1beta2.PodTemplateGenerationLabel]))
+						To(Equal(pod.Labels[fdbv1beta2.PodTemplateGenerationLabel]))
 				})
 
 				It("should set different label values on pods of distinct classes", func() {
@@ -249,7 +249,7 @@ var _ = Describe("pod_models", func() {
 					)
 					Expect(logErr).NotTo(HaveOccurred())
 					Expect(logPod.ObjectMeta.Labels[fdbv1beta2.PodTemplateGenerationLabel]).
-						NotTo(Equal(pod.ObjectMeta.Labels[fdbv1beta2.PodTemplateGenerationLabel]))
+						NotTo(Equal(pod.Labels[fdbv1beta2.PodTemplateGenerationLabel]))
 				})
 
 				It(

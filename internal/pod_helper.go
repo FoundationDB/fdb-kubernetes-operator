@@ -532,7 +532,7 @@ func podMetadataCorrect(desiredMetadata metav1.ObjectMeta, pod *corev1.Pod) (boo
 	// as one generation during a rolling update. It rotates only when
 	// updatePods deletes the pod and addPods recreates it with the new spec
 	// — same pattern as fdbv1beta2.LastSpecKey above.
-	if value, ok := pod.ObjectMeta.Labels[fdbv1beta2.PodTemplateGenerationLabel]; ok {
+	if value, ok := pod.Labels[fdbv1beta2.PodTemplateGenerationLabel]; ok {
 		if desiredMetadata.Labels == nil {
 			desiredMetadata.Labels = make(map[string]string)
 		}
