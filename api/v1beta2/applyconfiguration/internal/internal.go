@@ -521,6 +521,12 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: ignoreTerminatingPodsSeconds
       type:
         scalar: numeric
+    - name: inPlaceImageUpdateContainers
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: associative
     - name: killProcesses
       type:
         scalar: boolean
@@ -863,6 +869,9 @@ var schemaYAML = typed.YAMLObject(`types:
   map:
     fields:
     - name: filterOnOwnerReference
+      type:
+        scalar: boolean
+    - name: includePodTemplateGenerationLabel
       type:
         scalar: boolean
     - name: matchLabels
