@@ -33,7 +33,6 @@ import (
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	"github.com/onsi/gomega"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // FdbRestore represents a fdbv1beta2.FoundationDBRestore resource for doing restores to a FdbCluster.
@@ -63,10 +62,8 @@ func (factory *Factory) CreateRestoreForCluster(
 
 	restore := &FdbRestore{
 		restore: &fdbv1beta2.FoundationDBRestore{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      backup.fdbCluster.Name(),
-				Namespace: backup.fdbCluster.Namespace(),
-			},
+			Name:      backup.fdbCluster.Name(),
+			Namespace: backup.fdbCluster.Namespace(),
 			Spec: fdbv1beta2.FoundationDBRestoreSpec{
 				DestinationClusterName: backup.fdbCluster.Name(),
 				BlobStoreConfiguration: backup.backup.Spec.BlobStoreConfiguration,

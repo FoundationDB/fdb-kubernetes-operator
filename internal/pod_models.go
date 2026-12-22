@@ -118,6 +118,33 @@ func GetService(
 	}, nil
 }
 
+// podTemplateGenerationValue returns the value to stamp under
+// fdbv1beta2.PodTemplateGenerationLabel for a process group's new pod. A
+// process group being removed gets the PodTemplateGenerationRemovalValue
+// sentinel so its (doomed) pod is bucketed away from any live generation and
+// cannot skew the surviving cohort's topology spread; every other pod gets the
+// rendered-PodSpec generation hash.
+func podTemplateGenerationValue(
+	cluster *fdbv1beta2.FoundationDBCluster,
+	processGroup *fdbv1beta2.ProcessGroupStatus,
+) (string, error) {
+	// ProcessGroupIsBeingRemoved (rather than processGroup.IsMarkedForRemoval)
+	// so the sentinel also applies in the window after a group is listed in
+	// spec.processGroupsToRemove[WithoutExclusion] but before its status
+	// removal timestamp is set: with DNS in the cluster file, addPods runs
+	// before updateStatus, so a pod recreated in that window would otherwise
+	// get the live generation hash and never be corrected. addPods always
+	// passes a cluster.Status.ProcessGroups element, so this also covers
+	// status-marked groups.
+	if cluster.ProcessGroupIsBeingRemoved(processGroup.ProcessGroupID) {
+		return fdbv1beta2.PodTemplateGenerationRemovalValue, nil
+	}
+
+	// TODO: Compute the generation hash once per process class per reconciliation
+	// to avoid rendering the same generic PodSpec for every pod in large clusters.
+	return GetPodGenerationHash(cluster, processGroup.ProcessClass)
+}
+
 // GetPod builds a pod for a new process group
 func GetPod(
 	cluster *fdbv1beta2.FoundationDBCluster,
@@ -142,6 +169,21 @@ func GetPod(
 	)
 	metadata.Name = processGroup.GetPodName(cluster)
 	metadata.OwnerReferences = owner
+
+	// The generation label is only stamped at pod-creation time. Reconcile
+	// passes preserve the existing value via the carve-out in
+	// podMetadataCorrect, so there's no need to recompute it on every
+	// PodMetadataCorrect call.
+	if cluster.ShouldIncludePodTemplateGenerationLabel() {
+		generation, err := podTemplateGenerationValue(cluster, processGroup)
+		if err != nil {
+			return nil, err
+		}
+		if metadata.Labels == nil {
+			metadata.Labels = make(map[string]string)
+		}
+		metadata.Labels[fdbv1beta2.PodTemplateGenerationLabel] = generation
+	}
 
 	return &corev1.Pod{
 		ObjectMeta: metadata,
@@ -477,16 +519,16 @@ func configureVolumesForContainers(
 		volumes = append(
 			volumes,
 			corev1.Volume{
-				Name:         "shared-binaries",
-				VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+				Name:     "shared-binaries",
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
 			},
 		)
 	} else {
 		volumes = append(
 			volumes,
 			corev1.Volume{
-				Name:         "dynamic-conf",
-				VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+				Name:     "dynamic-conf",
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
 			},
 		)
 	}
@@ -494,16 +536,14 @@ func configureVolumesForContainers(
 		volumes,
 		corev1.Volume{
 			Name: "config-map",
-			VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-				LocalObjectReference: corev1.LocalObjectReference{
-					Name: getConfigMapName(cluster.Name),
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name:  getConfigMapName(cluster.Name),
 				Items: configMapItems,
-			}},
+			},
 		},
 		corev1.Volume{
-			Name:         "fdb-trace-logs",
-			VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+			Name:     "fdb-trace-logs",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 	)
 
@@ -966,10 +1006,8 @@ func configureSidecarContainer(
 				// We can't use a HTTP handler here since the server
 				// requires a client certificate
 				container.LivenessProbe = &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						TCPSocket: &corev1.TCPSocketAction{
-							Port: intstr.IntOrString{IntVal: 8080},
-						},
+					TCPSocket: &corev1.TCPSocketAction{
+						Port: intstr.IntOrString{IntVal: 8080},
 					},
 					TimeoutSeconds:   1,
 					PeriodSeconds:    30,
@@ -980,10 +1018,8 @@ func configureSidecarContainer(
 			if cluster.GetSidecarContainerEnableReadinessProbe() &&
 				container.ReadinessProbe == nil {
 				container.ReadinessProbe = &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						TCPSocket: &corev1.TCPSocketAction{
-							Port: intstr.IntOrString{IntVal: 8080},
-						},
+					TCPSocket: &corev1.TCPSocketAction{
+						Port: intstr.IntOrString{IntVal: 8080},
 					},
 				}
 			}
@@ -1272,12 +1308,10 @@ func GetBackupDeployment(backup *fdbv1beta2.FoundationDBBackup) (*appsv1.Deploym
 	}
 
 	deployment := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace:   backup.Namespace,
-			Name:        GetBackupDeploymentName(backup),
-			Annotations: map[string]string{},
-			Labels:      map[string]string{},
-		},
+		Namespace:   backup.Namespace,
+		Name:        GetBackupDeploymentName(backup),
+		Annotations: map[string]string{},
+		Labels:      map[string]string{},
 	}
 	deployment.Spec.Replicas = &agentCount
 	deployment.OwnerReferences = BuildOwnerReference(backup.TypeMeta, backup.ObjectMeta)
@@ -1470,27 +1504,21 @@ func GetBackupDeployment(backup *fdbv1beta2.FoundationDBBackup) (*appsv1.Deploym
 
 	podTemplate.Spec.Volumes = append(podTemplate.Spec.Volumes,
 		corev1.Volume{
-			Name: "logs",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "logs",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		corev1.Volume{
-			Name: "dynamic-conf",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "dynamic-conf",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		corev1.Volume{
 			Name: "config-map",
-			VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-				LocalObjectReference: corev1.LocalObjectReference{
-					Name: getConfigMapName(backup.Spec.ClusterName),
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: getConfigMapName(backup.Spec.ClusterName),
 				Items: []corev1.KeyToPath{
 					{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 				},
-			}},
+			},
 		},
 	)
 

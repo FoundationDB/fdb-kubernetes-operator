@@ -24,7 +24,6 @@ import (
 	"context"
 
 	chaosmesh "github.com/FoundationDB/fdb-kubernetes-operator/v2/e2e/chaos-mesh/api/v1alpha1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // InjectPodStress injects pod stress on the target.
@@ -37,11 +36,9 @@ func (factory *Factory) InjectPodStress(
 ) *ChaosMeshExperiment {
 	return factory.CreateExperiment(ctx,
 		&chaosmesh.StressChaos{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      factory.RandStringRunes(32),
-				Namespace: factory.GetChaosNamespace(),
-				Labels:    factory.GetDefaultLabels(),
-			},
+			Name:      factory.RandStringRunes(32),
+			Namespace: factory.GetChaosNamespace(),
+			Labels:    factory.GetDefaultLabels(),
 			Spec: chaosmesh.StressChaosSpec{
 				Duration: new(ChaosDurationForever),
 				Stressors: &chaosmesh.Stressors{

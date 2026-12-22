@@ -288,15 +288,11 @@ func (r *FoundationDBBackupReconciler) updateOrApply(
 		// support for server side apply which should be enough for the status use case. The controller runtime added
 		// support for typed ApplyConfiguration, we could transition this setup to make use of the typed ApplyConfiguration.
 		patch := &fdbv1beta2.FoundationDBBackup{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       backup.Kind,
-				APIVersion: backup.APIVersion,
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      backup.Name,
-				Namespace: backup.Namespace,
-			},
-			Status: backup.Status,
+			Kind:       backup.Kind,
+			APIVersion: backup.APIVersion,
+			Name:       backup.Name,
+			Namespace:  backup.Namespace,
+			Status:     backup.Status,
 		}
 
 		return applyResource(ctx, r, patch)

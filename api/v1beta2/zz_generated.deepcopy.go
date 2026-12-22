@@ -25,7 +25,7 @@ package v1beta2
 import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1"
-	runtime "k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	netx "net"
 )
@@ -1872,6 +1872,11 @@ func (in *LabelConfig) DeepCopyInto(out *LabelConfig) {
 	}
 	if in.FilterOnOwnerReferences != nil {
 		in, out := &in.FilterOnOwnerReferences, &out.FilterOnOwnerReferences
+		*out = new(bool)
+		**out = **in
+	}
+	if in.IncludePodTemplateGenerationLabel != nil {
+		in, out := &in.IncludePodTemplateGenerationLabel, &out.IncludePodTemplateGenerationLabel
 		*out = new(bool)
 		**out = **in
 	}

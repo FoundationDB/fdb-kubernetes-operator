@@ -183,10 +183,8 @@ var _ = Describe("pod_models", func() {
 					cluster = CreateDefaultCluster()
 					cluster.Spec.Processes = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessSettings{
 						fdbv1beta2.ProcessClassGeneral: {PodTemplate: &corev1.PodTemplateSpec{
-							ObjectMeta: metav1.ObjectMeta{
-								Labels: map[string]string{
-									"fdb-label": "value2",
-								},
+							Labels: map[string]string{
+								"fdb-label": "value2",
 							},
 						}},
 					}
@@ -207,6 +205,105 @@ var _ = Describe("pod_models", func() {
 						fdbv1beta2.FDBProcessGroupIDLabel: "storage-1",
 						"fdb-label":                       "value2",
 					}))
+				})
+			})
+
+			Context("with the pod-template-generation label opted in", func() {
+				BeforeEach(func() {
+					cluster.Spec.LabelConfig.IncludePodTemplateGenerationLabel = new(true)
+					pod, err = GetPod(
+						cluster,
+						GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 1),
+					)
+					Expect(err).NotTo(HaveOccurred())
+				})
+
+				It("should set the pod-template-generation label to the generation hash", func() {
+					hash, err := GetPodGenerationHash(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+					)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(pod.ObjectMeta.Labels).To(HaveKeyWithValue(
+						fdbv1beta2.PodTemplateGenerationLabel,
+						hash,
+					))
+				})
+
+				It("should set the same label value on distinct pods of the same class", func() {
+					other, otherErr := GetPod(
+						cluster,
+						GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 2),
+					)
+					Expect(otherErr).NotTo(HaveOccurred())
+					Expect(other.ObjectMeta.Labels[fdbv1beta2.PodTemplateGenerationLabel]).
+						To(Equal(pod.Labels[fdbv1beta2.PodTemplateGenerationLabel]))
+				})
+
+				It("should set different label values on pods of distinct classes", func() {
+					logPod, logErr := GetPod(
+						cluster,
+						GetProcessGroup(cluster, fdbv1beta2.ProcessClassLog, 1),
+					)
+					Expect(logErr).NotTo(HaveOccurred())
+					Expect(logPod.ObjectMeta.Labels[fdbv1beta2.PodTemplateGenerationLabel]).
+						NotTo(Equal(pod.Labels[fdbv1beta2.PodTemplateGenerationLabel]))
+				})
+
+				It(
+					"should set the removal sentinel for a process group marked for removal",
+					func() {
+						processGroup := GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 1)
+						processGroup.MarkForRemoval()
+						// Mirror how addPods feeds GetPod: the process group is an
+						// element of cluster.Status.ProcessGroups.
+						cluster.Status.ProcessGroups = []*fdbv1beta2.ProcessGroupStatus{
+							processGroup,
+						}
+
+						doomedPod, removalErr := GetPod(cluster, processGroup)
+						Expect(removalErr).NotTo(HaveOccurred())
+						Expect(doomedPod.ObjectMeta.Labels).To(HaveKeyWithValue(
+							fdbv1beta2.PodTemplateGenerationLabel,
+							fdbv1beta2.PodTemplateGenerationRemovalValue,
+						))
+					},
+				)
+
+				It(
+					"should set the removal sentinel for a process group listed in spec.processGroupsToRemove before status is marked",
+					func() {
+						processGroup := GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 1)
+						// Spec lists it for removal, but the status removal timestamp
+						// is NOT yet set (the addPods-before-updateStatus window).
+						cluster.Spec.ProcessGroupsToRemove = []fdbv1beta2.ProcessGroupID{
+							processGroup.ProcessGroupID,
+						}
+						Expect(processGroup.IsMarkedForRemoval()).To(BeFalse())
+
+						doomedPod, removalErr := GetPod(cluster, processGroup)
+						Expect(removalErr).NotTo(HaveOccurred())
+						Expect(doomedPod.ObjectMeta.Labels).To(HaveKeyWithValue(
+							fdbv1beta2.PodTemplateGenerationLabel,
+							fdbv1beta2.PodTemplateGenerationRemovalValue,
+						))
+					},
+				)
+			})
+
+			Context("with the pod-template-generation label disabled (default)", func() {
+				BeforeEach(func() {
+					pod, err = GetPod(
+						cluster,
+						GetProcessGroup(cluster, fdbv1beta2.ProcessClassStorage, 1),
+					)
+					Expect(err).NotTo(HaveOccurred())
+				})
+
+				It("should not set the pod-template-generation label", func() {
+					Expect(
+						pod.ObjectMeta.Labels,
+					).NotTo(HaveKey(fdbv1beta2.PodTemplateGenerationLabel))
 				})
 			})
 		})
@@ -411,10 +508,8 @@ var _ = Describe("pod_models", func() {
 					{Name: "dynamic-conf", MountPath: "/var/output-files"},
 				}))
 				Expect(sidecarContainer.LivenessProbe).To(Equal(&corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						TCPSocket: &corev1.TCPSocketAction{
-							Port: intstr.IntOrString{IntVal: 8080},
-						},
+					TCPSocket: &corev1.TCPSocketAction{
+						Port: intstr.IntOrString{IntVal: 8080},
 					},
 					PeriodSeconds:    30,
 					FailureThreshold: 5,
@@ -429,31 +524,27 @@ var _ = Describe("pod_models", func() {
 				Expect(len(spec.Volumes)).To(Equal(4))
 				Expect(spec.Volumes[0]).To(Equal(corev1.Volume{
 					Name: "data",
-					VolumeSource: corev1.VolumeSource{
-						PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: fmt.Sprintf("%s-storage-1-data", cluster.Name),
-						},
+					PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+						ClaimName: fmt.Sprintf("%s-storage-1-data", cluster.Name),
 					},
 				}))
 				Expect(spec.Volumes[1]).To(Equal(corev1.Volume{
-					Name:         "dynamic-conf",
-					VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+					Name:     "dynamic-conf",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				}))
 				Expect(spec.Volumes[2]).To(Equal(corev1.Volume{
 					Name: "config-map",
-					VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-						LocalObjectReference: corev1.LocalObjectReference{
-							Name: fmt.Sprintf("%s-config", cluster.Name),
-						},
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						Name: fmt.Sprintf("%s-config", cluster.Name),
 						Items: []corev1.KeyToPath{
 							{Key: "fdbmonitor-conf-storage", Path: "fdbmonitor.conf"},
 							{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 						},
-					}},
+					},
 				}))
 				Expect(spec.Volumes[3]).To(Equal(corev1.Volume{
-					Name:         "fdb-trace-logs",
-					VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+					Name:     "fdb-trace-logs",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				}))
 			})
 
@@ -1079,31 +1170,27 @@ var _ = Describe("pod_models", func() {
 					Expect(len(spec.Volumes)).To(Equal(4))
 					Expect(spec.Volumes[0]).To(Equal(corev1.Volume{
 						Name: "data",
-						VolumeSource: corev1.VolumeSource{
-							PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-								ClaimName: fmt.Sprintf("%s-storage-1-data", cluster.Name),
-							},
+						PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+							ClaimName: fmt.Sprintf("%s-storage-1-data", cluster.Name),
 						},
 					}))
 					Expect(spec.Volumes[1]).To(Equal(corev1.Volume{
-						Name:         "shared-binaries",
-						VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+						Name:     "shared-binaries",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					}))
 					Expect(spec.Volumes[2]).To(Equal(corev1.Volume{
 						Name: "config-map",
-						VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: fmt.Sprintf("%s-config", cluster.Name),
-							},
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							Name: fmt.Sprintf("%s-config", cluster.Name),
 							Items: []corev1.KeyToPath{
 								{Key: "fdbmonitor-conf-storage-json", Path: "config.json"},
 								{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 							},
-						}},
+						},
 					}))
 					Expect(spec.Volumes[3]).To(Equal(corev1.Volume{
-						Name:         "fdb-trace-logs",
-						VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+						Name:     "fdb-trace-logs",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					}))
 				})
 
@@ -1174,15 +1261,13 @@ var _ = Describe("pod_models", func() {
 				It("mounts the multiple-storage config map", func() {
 					Expect(spec.Volumes[2]).To(Equal(corev1.Volume{
 						Name: "config-map",
-						VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: fmt.Sprintf("%s-config", cluster.Name),
-							},
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							Name: fmt.Sprintf("%s-config", cluster.Name),
 							Items: []corev1.KeyToPath{
 								{Key: "fdbmonitor-conf-storage-json", Path: "config.json"},
 								{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 							},
-						}},
+						},
 					}))
 				})
 			})
@@ -1247,15 +1332,13 @@ var _ = Describe("pod_models", func() {
 				It("mounts the log config map", func() {
 					Expect(spec.Volumes[2]).To(Equal(corev1.Volume{
 						Name: "config-map",
-						VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: fmt.Sprintf("%s-config", cluster.Name),
-							},
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							Name: fmt.Sprintf("%s-config", cluster.Name),
 							Items: []corev1.KeyToPath{
 								{Key: "fdbmonitor-conf-log-json", Path: "config.json"},
 								{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 							},
-						}},
+						},
 					}))
 				})
 			})
@@ -1322,15 +1405,13 @@ var _ = Describe("pod_models", func() {
 				It("mounts the multiple-storage config map", func() {
 					Expect(spec.Volumes[2]).To(Equal(corev1.Volume{
 						Name: "config-map",
-						VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: fmt.Sprintf("%s-config", cluster.Name),
-							},
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							Name: fmt.Sprintf("%s-config", cluster.Name),
 							Items: []corev1.KeyToPath{
 								{Key: "fdbmonitor-conf-log-json", Path: "config.json"},
 								{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 							},
-						}},
+						},
 					}))
 				})
 			})
@@ -2105,10 +2186,8 @@ var _ = Describe("pod_models", func() {
 						{Name: "dynamic-conf", MountPath: "/var/output-files"},
 					}))
 					Expect(sidecarContainer.LivenessProbe).To(Equal(&corev1.Probe{
-						ProbeHandler: corev1.ProbeHandler{
-							TCPSocket: &corev1.TCPSocketAction{
-								Port: intstr.IntOrString{IntVal: 8080},
-							},
+						TCPSocket: &corev1.TCPSocketAction{
+							Port: intstr.IntOrString{IntVal: 8080},
 						},
 						PeriodSeconds:    30,
 						FailureThreshold: 5,
@@ -2123,31 +2202,27 @@ var _ = Describe("pod_models", func() {
 					Expect(len(spec.Volumes)).To(Equal(4))
 					Expect(spec.Volumes[0]).To(Equal(corev1.Volume{
 						Name: "data",
-						VolumeSource: corev1.VolumeSource{
-							PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-								ClaimName: fmt.Sprintf("%s-storage-1-data", cluster.Name),
-							},
+						PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+							ClaimName: fmt.Sprintf("%s-storage-1-data", cluster.Name),
 						},
 					}))
 					Expect(spec.Volumes[1]).To(Equal(corev1.Volume{
-						Name:         "dynamic-conf",
-						VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+						Name:     "dynamic-conf",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					}))
 					Expect(spec.Volumes[2]).To(Equal(corev1.Volume{
 						Name: "config-map",
-						VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: fmt.Sprintf("%s-config", cluster.Name),
-							},
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							Name: fmt.Sprintf("%s-config", cluster.Name),
 							Items: []corev1.KeyToPath{
 								{Key: "fdbmonitor-conf-storage-density-2", Path: "fdbmonitor.conf"},
 								{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 							},
-						}},
+						},
 					}))
 					Expect(spec.Volumes[3]).To(Equal(corev1.Volume{
-						Name:         "fdb-trace-logs",
-						VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+						Name:     "fdb-trace-logs",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					}))
 				})
 
@@ -2923,11 +2998,9 @@ var _ = Describe("pod_models", func() {
 							Volumes: []corev1.Volume{
 								{
 									Name: "fdb-trace-logs",
-									VolumeSource: corev1.VolumeSource{
-										HostPath: &corev1.HostPathVolumeSource{
-											Path: "/var/log/fdb-trace-logs",
-											Type: ptr.To(corev1.HostPathDirectoryOrCreate),
-										},
+									HostPath: &corev1.HostPathVolumeSource{
+										Path: "/var/log/fdb-trace-logs",
+										Type: ptr.To(corev1.HostPathDirectoryOrCreate),
 									},
 								},
 							},
@@ -2974,11 +3047,9 @@ var _ = Describe("pod_models", func() {
 							Volumes: []corev1.Volume{
 								{
 									Name: "fdb-trace-logs",
-									VolumeSource: corev1.VolumeSource{
-										HostPath: &corev1.HostPathVolumeSource{
-											Path: "/var/log/fdb-trace-logs",
-											Type: ptr.To(corev1.HostPathDirectoryOrCreate),
-										},
+									HostPath: &corev1.HostPathVolumeSource{
+										Path: "/var/log/fdb-trace-logs",
+										Type: ptr.To(corev1.HostPathDirectoryOrCreate),
 									},
 								},
 							},
@@ -3160,10 +3231,8 @@ var _ = Describe("pod_models", func() {
 						Spec: corev1.PodSpec{
 							Volumes: []corev1.Volume{{
 								Name: "test-secrets",
-								VolumeSource: corev1.VolumeSource{
-									Secret: &corev1.SecretVolumeSource{
-										SecretName: "test-secrets",
-									},
+								Secret: &corev1.SecretVolumeSource{
+									SecretName: "test-secrets",
 								},
 							}},
 							Containers: []corev1.Container{
@@ -3214,37 +3283,33 @@ var _ = Describe("pod_models", func() {
 				Expect(len(spec.Volumes)).To(Equal(5))
 				Expect(spec.Volumes[0]).To(Equal(corev1.Volume{
 					Name: "test-secrets",
-					VolumeSource: corev1.VolumeSource{Secret: &corev1.SecretVolumeSource{
+					Secret: &corev1.SecretVolumeSource{
 						SecretName: "test-secrets",
-					}},
+					},
 				}))
 				Expect(spec.Volumes[1]).To(Equal(corev1.Volume{
-					VolumeSource: corev1.VolumeSource{
-						PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: fmt.Sprintf("%s-storage-1-data", cluster.Name),
-						},
+					PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+						ClaimName: fmt.Sprintf("%s-storage-1-data", cluster.Name),
 					},
 					Name: "data",
 				}))
 				Expect(spec.Volumes[2]).To(Equal(corev1.Volume{
-					Name:         "dynamic-conf",
-					VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+					Name:     "dynamic-conf",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				}))
 				Expect(spec.Volumes[3]).To(Equal(corev1.Volume{
 					Name: "config-map",
-					VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-						LocalObjectReference: corev1.LocalObjectReference{
-							Name: fmt.Sprintf("%s-config", cluster.Name),
-						},
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						Name: fmt.Sprintf("%s-config", cluster.Name),
 						Items: []corev1.KeyToPath{
 							{Key: "fdbmonitor-conf-storage", Path: "fdbmonitor.conf"},
 							{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 						},
-					}},
+					},
 				}))
 				Expect(spec.Volumes[4]).To(Equal(corev1.Volume{
-					Name:         "fdb-trace-logs",
-					VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+					Name:     "fdb-trace-logs",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				}))
 			})
 		})
@@ -3521,16 +3586,14 @@ var _ = Describe("pod_models", func() {
 				Expect(len(spec.Volumes)).To(Equal(4))
 				Expect(spec.Volumes[2]).To(Equal(corev1.Volume{
 					Name: "config-map",
-					VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-						LocalObjectReference: corev1.LocalObjectReference{
-							Name: fmt.Sprintf("%s-config", cluster.Name),
-						},
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						Name: fmt.Sprintf("%s-config", cluster.Name),
 						Items: []corev1.KeyToPath{
 							{Key: "fdbmonitor-conf-storage", Path: "fdbmonitor.conf"},
 							{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 							{Key: fdbv1beta2.CaFileKey, Path: "ca.pem"},
 						},
-					}},
+					},
 				}))
 			})
 		})
@@ -3840,13 +3903,11 @@ var _ = Describe("pod_models", func() {
 				cluster.Spec.Processes = map[fdbv1beta2.ProcessClass]fdbv1beta2.ProcessSettings{
 					fdbv1beta2.ProcessClassGeneral: {
 						VolumeClaimTemplate: &corev1.PersistentVolumeClaim{
-							ObjectMeta: metav1.ObjectMeta{
-								Annotations: map[string]string{
-									"fdb-annotation": "value1",
-								},
-								Labels: map[string]string{
-									"fdb-label": "value2",
-								},
+							Annotations: map[string]string{
+								"fdb-annotation": "value1",
+							},
+							Labels: map[string]string{
+								"fdb-label": "value2",
 							},
 						},
 					},
@@ -4128,23 +4189,21 @@ var _ = Describe("pod_models", func() {
 			It("should have the default volumes", func() {
 				Expect(deployment.Spec.Template.Spec.Volumes).To(Equal([]corev1.Volume{
 					{
-						Name:         "logs",
-						VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+						Name:     "logs",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					},
 					{
-						Name:         "dynamic-conf",
-						VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+						Name:     "dynamic-conf",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					},
 					{
 						Name: "config-map",
-						VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: fmt.Sprintf("%s-config", cluster.Name),
-							},
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							Name: fmt.Sprintf("%s-config", cluster.Name),
 							Items: []corev1.KeyToPath{
 								{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 							},
-						}},
+						},
 					},
 				}))
 			})
@@ -4259,10 +4318,8 @@ var _ = Describe("pod_models", func() {
 						Volumes: []corev1.Volume{
 							{
 								Name: "secrets",
-								VolumeSource: corev1.VolumeSource{
-									Secret: &corev1.SecretVolumeSource{
-										SecretName: "backup-secrets",
-									},
+								Secret: &corev1.SecretVolumeSource{
+									SecretName: "backup-secrets",
 								},
 							},
 						},
@@ -4290,29 +4347,25 @@ var _ = Describe("pod_models", func() {
 			It("should customize the volumes", func() {
 				Expect(deployment.Spec.Template.Spec.Volumes).To(Equal([]corev1.Volume{
 					{
-						Name: "secrets",
-						VolumeSource: corev1.VolumeSource{
-							Secret: &corev1.SecretVolumeSource{SecretName: "backup-secrets"},
-						},
+						Name:   "secrets",
+						Secret: &corev1.SecretVolumeSource{SecretName: "backup-secrets"},
 					},
 					{
-						Name:         "logs",
-						VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+						Name:     "logs",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					},
 					{
-						Name:         "dynamic-conf",
-						VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+						Name:     "dynamic-conf",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					},
 					{
 						Name: "config-map",
-						VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: fmt.Sprintf("%s-config", cluster.Name),
-							},
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							Name: fmt.Sprintf("%s-config", cluster.Name),
 							Items: []corev1.KeyToPath{
 								{Key: fdbv1beta2.ClusterFileKey, Path: "fdb.cluster"},
 							},
-						}},
+						},
 					},
 				}))
 			})
@@ -4850,14 +4903,10 @@ var _ = Describe("pod_models", func() {
 			Expect(GetProcessGroupIDFromPodName(cluster, podName)).To(Equal(expected))
 		},
 		Entry("cluster without prefix", &fdbv1beta2.FoundationDBCluster{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "test",
-			},
+			Name: "test",
 		}, "test-storage-1", fdbv1beta2.ProcessGroupID("storage-1")),
 		Entry("cluster with prefix", &fdbv1beta2.FoundationDBCluster{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "test",
-			},
+			Name: "test",
 			Spec: fdbv1beta2.FoundationDBClusterSpec{
 				ProcessGroupIDPrefix: "prefix",
 			},

@@ -52,18 +52,16 @@ var _ = Describe("mock_client", func() {
 					pAddr, err := fdbv1beta2.ParseProcessAddress(processGroup.Addresses[0])
 					Expect(err).NotTo(HaveOccurred())
 					Expect(k8sClient.Create(context.TODO(), &corev1.Pod{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      processGroup.GetPodName(input.cluster),
-							Namespace: input.cluster.GetNamespace(),
-							Labels: map[string]string{
-								fdbv1beta2.FDBClusterLabel: input.cluster.Name,
-								fdbv1beta2.FDBProcessGroupIDLabel: string(
-									processGroup.ProcessGroupID,
-								),
-								fdbv1beta2.FDBProcessClassLabel: string(
-									processGroup.ProcessClass,
-								),
-							},
+						Name:      processGroup.GetPodName(input.cluster),
+						Namespace: input.cluster.GetNamespace(),
+						Labels: map[string]string{
+							fdbv1beta2.FDBClusterLabel: input.cluster.Name,
+							fdbv1beta2.FDBProcessGroupIDLabel: string(
+								processGroup.ProcessGroupID,
+							),
+							fdbv1beta2.FDBProcessClassLabel: string(
+								processGroup.ProcessClass,
+							),
 						},
 						Status: corev1.PodStatus{
 							PodIP: pAddr.MachineAddress(),
@@ -92,9 +90,7 @@ var _ = Describe("mock_client", func() {
 			Entry("Empty list of removals",
 				testCase{
 					cluster: &fdbv1beta2.FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: "dev-1",
-						},
+						Name: "dev-1",
 						Spec: fdbv1beta2.FoundationDBClusterSpec{
 							Version: fdbv1beta2.Versions.Default.String(),
 						},
@@ -110,9 +106,7 @@ var _ = Describe("mock_client", func() {
 			Entry("Process group that skips exclusion",
 				testCase{
 					cluster: &fdbv1beta2.FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: "dev-1",
-						},
+						Name: "dev-1",
 						Spec: fdbv1beta2.FoundationDBClusterSpec{
 							Version: fdbv1beta2.Versions.Default.String(),
 						},
@@ -149,9 +143,7 @@ var _ = Describe("mock_client", func() {
 			Entry("Process group that is excluded by the client",
 				testCase{
 					cluster: &fdbv1beta2.FoundationDBCluster{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: "dev-1",
-						},
+						Name: "dev-1",
 						Spec: fdbv1beta2.FoundationDBClusterSpec{
 							Version: fdbv1beta2.Versions.Default.String(),
 						},
@@ -197,9 +189,7 @@ var _ = Describe("mock_client", func() {
 			"should ignore the reused address and still verify the exclusion of the process groups",
 			func() {
 				cluster := &fdbv1beta2.FoundationDBCluster{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "dev-reused-ip",
-					},
+					Name: "dev-reused-ip",
 					Spec: fdbv1beta2.FoundationDBClusterSpec{
 						Version: fdbv1beta2.Versions.Default.String(),
 					},
@@ -234,18 +224,16 @@ var _ = Describe("mock_client", func() {
 				// Only create the pods for the process groups that are still running.
 				for _, processGroup := range cluster.Status.ProcessGroups[1:] {
 					Expect(k8sClient.Create(context.TODO(), &corev1.Pod{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      processGroup.GetPodName(cluster),
-							Namespace: cluster.GetNamespace(),
-							Labels: map[string]string{
-								fdbv1beta2.FDBClusterLabel: cluster.Name,
-								fdbv1beta2.FDBProcessGroupIDLabel: string(
-									processGroup.ProcessGroupID,
-								),
-								fdbv1beta2.FDBProcessClassLabel: string(
-									processGroup.ProcessClass,
-								),
-							},
+						Name:      processGroup.GetPodName(cluster),
+						Namespace: cluster.GetNamespace(),
+						Labels: map[string]string{
+							fdbv1beta2.FDBClusterLabel: cluster.Name,
+							fdbv1beta2.FDBProcessGroupIDLabel: string(
+								processGroup.ProcessGroupID,
+							),
+							fdbv1beta2.FDBProcessClassLabel: string(
+								processGroup.ProcessClass,
+							),
 						},
 						Status: corev1.PodStatus{PodIP: processGroup.Addresses[0]},
 					})).To(Succeed())
@@ -293,14 +281,12 @@ var _ = Describe("mock_client", func() {
 			Expect(k8sClient.Create(context.TODO(), cluster)).NotTo(HaveOccurred())
 
 			storagePod := &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      targetProcess,
-					Namespace: cluster.GetNamespace(),
-					Labels: map[string]string{
-						fdbv1beta2.FDBClusterLabel:        cluster.Name,
-						fdbv1beta2.FDBProcessGroupIDLabel: targetProcess,
-						fdbv1beta2.FDBProcessClassLabel:   string(fdbv1beta2.ProcessClassStorage),
-					},
+				Name:      targetProcess,
+				Namespace: cluster.GetNamespace(),
+				Labels: map[string]string{
+					fdbv1beta2.FDBClusterLabel:        cluster.Name,
+					fdbv1beta2.FDBProcessGroupIDLabel: targetProcess,
+					fdbv1beta2.FDBProcessClassLabel:   string(fdbv1beta2.ProcessClassStorage),
 				},
 			}
 			Expect(k8sClient.Create(context.TODO(), storagePod)).NotTo(HaveOccurred())
