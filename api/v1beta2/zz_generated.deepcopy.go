@@ -777,6 +777,13 @@ func (in *FoundationDBClusterAutomationOptions) DeepCopyInto(out *FoundationDBCl
 		*out = new(int)
 		**out = **in
 	}
+	if in.MaxSurplusProcessGroups != nil {
+		in, out := &in.MaxSurplusProcessGroups, &out.MaxSurplusProcessGroups
+		*out = make(map[ProcessClass]ProcessGroupSurplusLimit, len(*in))
+		for key, val := range *in {
+			(*out)[key] = val
+		}
+	}
 	if in.WaitBetweenRemovalsSeconds != nil {
 		in, out := &in.WaitBetweenRemovalsSeconds, &out.WaitBetweenRemovalsSeconds
 		*out = new(int)

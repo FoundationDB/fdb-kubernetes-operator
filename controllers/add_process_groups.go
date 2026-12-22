@@ -52,6 +52,9 @@ func (a addProcessGroups) reconcile(
 		return &requeue{curError: err}
 	}
 
+	allocatedCounts := fdbv1beta2.CreateProcessCountsFromProcessGroupStatus(cluster.Status.ProcessGroups, true).
+		Map()
+
 	// Fetch the excluded localities from the provided machine-readable status. If the status is not available, e.g. because
 	// the cluster is unavailable, return an empty map and continue with adding new process groups if required.
 	exclusions, getLocalitiesErr := fdbstatus.GetExcludedLocalitiesFromStatus(
@@ -65,11 +68,45 @@ func (a addProcessGroups) reconcile(
 	}
 
 	hasNewProcessGroups := false
+	allocationBlocked := false
 	for _, processClass := range fdbv1beta2.ProcessClasses {
 		desiredCount := max(desiredCounts[processClass], 0)
 		newCount := desiredCount - processCounts[processClass]
 		if newCount <= 0 {
 			continue
+		}
+
+		if surplus, limited := cluster.Spec.AutomationOptions.MaxSurplusProcessGroups[processClass]; limited {
+			// Fill unused desired capacity, then use any surplus not already occupied by groups in status.
+			// Clamp each part to the deficit so even a very large allowance cannot overflow.
+			allowed := min(newCount, max(0, desiredCount-allocatedCounts[processClass]))
+			surplusHeadroom := max(
+				0,
+				int(surplus)-max(0, allocatedCounts[processClass]-desiredCount),
+			)
+			allowed += min(newCount-allowed, surplusHeadroom)
+			if allowed < newCount {
+				allocationBlocked = true
+				logger.Info(
+					"Process group allocation is limited by groups awaiting retirement",
+					"limitReason",
+					"surplus",
+					"processClass",
+					processClass,
+					"currentCount",
+					processCounts[processClass],
+					"desiredCount",
+					desiredCount,
+					"allocatedCount",
+					allocatedCounts[processClass],
+					"maxSurplusProcessGroups",
+					surplus,
+				)
+			}
+			newCount = allowed
+			if newCount == 0 {
+				continue
+			}
 		}
 
 		_, ok := processGroupIDs[processClass]
@@ -126,6 +163,13 @@ func (a addProcessGroups) reconcile(
 
 	if getLocalitiesErr != nil {
 		return &requeue{curError: getLocalitiesErr, delayedRequeue: true}
+	}
+	if allocationBlocked {
+		return &requeue{
+			message:        "Process group allocation is waiting for groups to retire from status",
+			delayedRequeue: true,
+			delay:          surplusRequeueDelay,
+		}
 	}
 
 	return nil

@@ -70,7 +70,7 @@ func (c replaceMisconfiguredProcessGroups) reconcile(
 		}
 	}
 
-	hasReplacements, err := replacements.ReplaceMisconfiguredProcessGroups(
+	result, err := replacements.ReplaceMisconfiguredProcessGroups(
 		ctx,
 		r.PodLifecycleManager,
 		r,
@@ -82,7 +82,7 @@ func (c replaceMisconfiguredProcessGroups) reconcile(
 		return &requeue{curError: err}
 	}
 
-	if hasReplacements {
+	if result.Changed {
 		err = r.updateOrApply(ctx, cluster)
 		if err != nil {
 			return &requeue{curError: err}
@@ -91,5 +91,12 @@ func (c replaceMisconfiguredProcessGroups) reconcile(
 		logger.Info("Replacements have been updated in the cluster status")
 	}
 
+	if result.SurplusPending {
+		return &requeue{
+			message:        "Replacements are waiting for process group allocation headroom",
+			delayedRequeue: true,
+			delay:          surplusRequeueDelay,
+		}
+	}
 	return nil
 }

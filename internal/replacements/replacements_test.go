@@ -1059,7 +1059,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 			})
 
 			It("should not have a replacements", func() {
-				hasReplacement, err := ReplaceMisconfiguredProcessGroups(
+				result, err := ReplaceMisconfiguredProcessGroups(
 					context.Background(),
 					&podmanager.StandardPodLifecycleManager{},
 					k8sClient,
@@ -1068,7 +1068,8 @@ var _ = Describe("replace_misconfigured_pods", func() {
 					true,
 				)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(hasReplacement).To(BeFalse())
+				Expect(result.Changed).To(BeFalse())
+				Expect(result.Pending).To(BeFalse())
 
 				cntReplacements := 0
 				for _, pGroup := range cluster.Status.ProcessGroups {
@@ -1089,7 +1090,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 			})
 
 			It("should have two replacements", func() {
-				hasReplacement, err := ReplaceMisconfiguredProcessGroups(
+				result, err := ReplaceMisconfiguredProcessGroups(
 					context.Background(),
 					&podmanager.StandardPodLifecycleManager{},
 					k8sClient,
@@ -1098,7 +1099,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 					true,
 				)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(hasReplacement).To(BeTrue())
+				Expect(result.Changed).To(BeTrue())
 
 				cntReplacements := 0
 				for _, pGroup := range cluster.Status.ProcessGroups {
@@ -1115,7 +1116,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 
 		When("Setting is unset", func() {
 			It("should replace all process groups", func() {
-				hasReplacement, err := ReplaceMisconfiguredProcessGroups(
+				result, err := ReplaceMisconfiguredProcessGroups(
 					context.Background(),
 					&podmanager.StandardPodLifecycleManager{},
 					k8sClient,
@@ -1124,7 +1125,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 					true,
 				)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(hasReplacement).To(BeTrue())
+				Expect(result.Changed).To(BeTrue())
 
 				cntReplacements := 0
 				for _, pGroup := range cluster.Status.ProcessGroups {
@@ -1173,7 +1174,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 				})
 
 				It("should not have any replacements", func() {
-					hasReplacement, err := ReplaceMisconfiguredProcessGroups(
+					result, err := ReplaceMisconfiguredProcessGroups(
 						context.Background(),
 						&podmanager.StandardPodLifecycleManager{},
 						k8sClient,
@@ -1182,7 +1183,7 @@ var _ = Describe("replace_misconfigured_pods", func() {
 						true,
 					)
 					Expect(err).NotTo(HaveOccurred())
-					Expect(hasReplacement).To(BeFalse())
+					Expect(result.Changed).To(BeFalse())
 
 					cntReplacements := 0
 					for _, pGroup := range cluster.Status.ProcessGroups {
