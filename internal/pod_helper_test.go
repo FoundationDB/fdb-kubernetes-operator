@@ -1018,17 +1018,15 @@ var _ = Describe("pod_helper", func() {
 		Entry("PodTemplateGenerationLabel matches between pod and desired (steady state)",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							fdbv1beta2.PodTemplateGenerationLabel: "abcdef0123456789",
-						},
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
+					Labels: map[string]string{
+						fdbv1beta2.PodTemplateGenerationLabel: "abcdef0123456789",
+					},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -1057,17 +1055,15 @@ var _ = Describe("pod_helper", func() {
 		Entry("PodTemplateGenerationLabel preserved when pod and desired differ (mid-roll)",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							fdbv1beta2.PodTemplateGenerationLabel: "oldhash000000000",
-						},
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
+					Labels: map[string]string{
+						fdbv1beta2.PodTemplateGenerationLabel: "oldhash000000000",
+					},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -1096,14 +1092,12 @@ var _ = Describe("pod_helper", func() {
 		Entry("PodTemplateGenerationLabel missing from pod is not patched in",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
 					},
 				},
 				metadata: metav1.ObjectMeta{

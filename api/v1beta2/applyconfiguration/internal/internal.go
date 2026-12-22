@@ -865,6 +865,9 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: filterOnOwnerReference
       type:
         scalar: boolean
+    - name: includePodTemplateGenerationLabel
+      type:
+        scalar: boolean
     - name: matchLabels
       type:
         map:
