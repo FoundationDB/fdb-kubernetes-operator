@@ -104,7 +104,8 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 		Expect(fdbCluster.WaitForReconciliation(ctx)).ToNot(HaveOccurred())
 	})
 
-	It("restarts auxiliary images without replacing Pods or restarting FDB", func(ctx SpecContext) {
+	// TODO (johscheuer): Enable once the CI cluster CRD supports inPlaceImageUpdateContainers.
+	PIt("restarts auxiliary images without replacing Pods or restarting FDB", func(ctx SpecContext) {
 		const containerName = "image-update-test"
 		containerStatus := func(pod corev1.Pod, name string) corev1.ContainerStatus {
 			for _, status := range pod.Status.ContainerStatuses {
@@ -116,7 +117,7 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 		}
 		// WaitForReconciliation can return while replaced Pods are still terminating;
 		// wait until all terminating log Pods are gone so initialPods and subsequent quota tests only see active Pods.
-		waitForLiveLogPods := func(expectContainer bool) []corev1.Pod {
+		waitForLiveLogPods := func(ctx SpecContext, expectContainer bool) []corev1.Pod {
 			var livePods []corev1.Pod
 			Eventually(func(g Gomega) {
 				pods := fdbCluster.GetLogPods(ctx).Items
@@ -138,7 +139,7 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 		DeferCleanup(func(ctx SpecContext) {
 			fdbCluster.UpdateClusterSpecWithSpec(ctx, originalSpec)
 			Expect(fdbCluster.WaitForReconciliation(ctx)).To(Succeed())
-			waitForLiveLogPods(false)
+			waitForLiveLogPods(ctx, false)
 		})
 		spec := originalSpec.DeepCopy()
 		settings := fdbCluster.GetProcessSettings(fdbv1beta2.ProcessClassLog).DeepCopy()
@@ -160,7 +161,7 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 		fdbCluster.UpdateClusterSpecWithSpec(ctx, spec)
 		Expect(fdbCluster.WaitForReconciliation(ctx)).To(Succeed())
 
-		initialPods := waitForLiveLogPods(true)
+		initialPods := waitForLiveLogPods(ctx, true)
 
 		// Kubelet restarts containers even when only the image reference spelling changes
 		for _, image := range []string{"busybox:1.37.0", "docker.io/library/busybox:1.37.0"} {
@@ -170,8 +171,11 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 				for _, initial := range initialPods {
 					pod := fdbCluster.GetPod(ctx, initial.Name)
 					g.Expect(pod.UID).To(Equal(initial.UID))
-					g.Expect(containerStatus(*pod, fdbv1beta2.MainContainerName).ContainerID).
-						To(Equal(containerStatus(initial, fdbv1beta2.MainContainerName).ContainerID))
+					before := containerStatus(initial, fdbv1beta2.MainContainerName)
+					current := containerStatus(*pod, fdbv1beta2.MainContainerName)
+					g.Expect(before.ContainerID).NotTo(BeEmpty())
+					g.Expect(current.ContainerID).To(Equal(before.ContainerID))
+					g.Expect(current.RestartCount).To(Equal(before.RestartCount))
 					status := containerStatus(*pod, containerName)
 					g.Expect(status.Ready).To(BeTrue())
 					g.Expect(status.ContainerID).NotTo(BeEmpty())
@@ -181,7 +185,7 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 				}
 			}).WithTimeout(10 * time.Minute).WithPolling(time.Second).Should(Succeed())
 			Expect(fdbCluster.WaitForReconciliation(ctx)).To(Succeed())
-			initialPods = waitForLiveLogPods(true)
+			initialPods = waitForLiveLogPods(ctx, true)
 		}
 	})
 
