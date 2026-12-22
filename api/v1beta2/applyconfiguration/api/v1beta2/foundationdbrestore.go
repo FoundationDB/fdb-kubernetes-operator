@@ -3,8 +3,11 @@
 package v1beta2
 
 import (
+	apiv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
+	internal "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2/applyconfiguration/internal"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	types "k8s.io/apimachinery/pkg/types"
+	managedfields "k8s.io/apimachinery/pkg/util/managedfields"
 	v1 "k8s.io/client-go/applyconfigurations/meta/v1"
 )
 
@@ -13,7 +16,7 @@ import (
 //
 // FoundationDBRestore is the Schema for the foundationdbrestores API
 type FoundationDBRestoreApplyConfiguration struct {
-	v1.TypeMetaApplyConfiguration    `json:",inline"`
+	v1.TypeMetaApplyConfiguration    `json:""`
 	*v1.ObjectMetaApplyConfiguration `json:"metadata,omitempty"`
 	Spec                             *FoundationDBRestoreSpecApplyConfiguration   `json:"spec,omitempty"`
 	Status                           *FoundationDBRestoreStatusApplyConfiguration `json:"status,omitempty"`
@@ -28,6 +31,47 @@ func FoundationDBRestore(name, namespace string) *FoundationDBRestoreApplyConfig
 	b.WithKind("FoundationDBRestore")
 	b.WithAPIVersion("apps.foundationdb.org/v1beta2")
 	return b
+}
+
+// ExtractFoundationDBRestoreFrom extracts the applied configuration owned by fieldManager from
+// foundationDBRestore for the specified subresource. Pass an empty string for subresource to extract
+// the main resource. Common subresources include "status", "scale", etc.
+// foundationDBRestore must be a unmodified FoundationDBRestore API object that was retrieved from the Kubernetes API.
+// ExtractFoundationDBRestoreFrom provides a way to perform a extract/modify-in-place/apply workflow.
+// Note that an extracted apply configuration will contain fewer fields than what the fieldManager previously
+// applied if another fieldManager has updated or force applied any of the previously applied fields.
+func ExtractFoundationDBRestoreFrom(foundationDBRestore *apiv1beta2.FoundationDBRestore, fieldManager string, subresource string) (*FoundationDBRestoreApplyConfiguration, error) {
+	b := &FoundationDBRestoreApplyConfiguration{}
+	err := managedfields.ExtractInto(foundationDBRestore, internal.Parser().Type("com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBRestore"), fieldManager, b, subresource)
+	if err != nil {
+		return nil, err
+	}
+	b.WithName(foundationDBRestore.Name)
+	b.WithNamespace(foundationDBRestore.Namespace)
+
+	b.WithKind("FoundationDBRestore")
+	b.WithAPIVersion("apps.foundationdb.org/v1beta2")
+	return b, nil
+}
+
+// ExtractFoundationDBRestore extracts the applied configuration owned by fieldManager from
+// foundationDBRestore. If no managedFields are found in foundationDBRestore for fieldManager, a
+// FoundationDBRestoreApplyConfiguration is returned with only the Name, Namespace (if applicable),
+// APIVersion and Kind populated. It is possible that no managed fields were found for because other
+// field managers have taken ownership of all the fields previously owned by fieldManager, or because
+// the fieldManager never owned fields any fields.
+// foundationDBRestore must be a unmodified FoundationDBRestore API object that was retrieved from the Kubernetes API.
+// ExtractFoundationDBRestore provides a way to perform a extract/modify-in-place/apply workflow.
+// Note that an extracted apply configuration will contain fewer fields than what the fieldManager previously
+// applied if another fieldManager has updated or force applied any of the previously applied fields.
+func ExtractFoundationDBRestore(foundationDBRestore *apiv1beta2.FoundationDBRestore, fieldManager string) (*FoundationDBRestoreApplyConfiguration, error) {
+	return ExtractFoundationDBRestoreFrom(foundationDBRestore, fieldManager, "")
+}
+
+// ExtractFoundationDBRestoreStatus extracts the applied configuration owned by fieldManager from
+// foundationDBRestore for the status subresource.
+func ExtractFoundationDBRestoreStatus(foundationDBRestore *apiv1beta2.FoundationDBRestore, fieldManager string) (*FoundationDBRestoreApplyConfiguration, error) {
+	return ExtractFoundationDBRestoreFrom(foundationDBRestore, fieldManager, "status")
 }
 
 func (b FoundationDBRestoreApplyConfiguration) IsApplyConfiguration() {}

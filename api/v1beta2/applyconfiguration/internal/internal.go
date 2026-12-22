@@ -23,6 +23,3653 @@ func Parser() *typed.Parser {
 var parserOnce sync.Once
 var parser *typed.Parser
 var schemaYAML = typed.YAMLObject(`types:
+- name: Duration.time
+  scalar: numeric
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.AutomaticReplacementOptions
+  map:
+    fields:
+    - name: enabled
+      type:
+        scalar: boolean
+    - name: failureDetectionTimeSeconds
+      type:
+        scalar: numeric
+    - name: faultDomainBasedReplacements
+      type:
+        scalar: boolean
+    - name: maxConcurrentReplacements
+      type:
+        scalar: numeric
+      default: 1
+    - name: maxFaultDomainsWithTaintedProcessGroups
+      type:
+        namedType: io.k8s.apimachinery.pkg.util.intstr.IntOrString
+    - name: taintReplacementOptions
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.TaintReplacementOption
+          elementRelationship: atomic
+    - name: taintReplacementTimeSeconds
+      type:
+        scalar: numeric
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupDeletionPolicy
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupGenerationStatus
+  map:
+    fields:
+    - name: needsBackupAgentUpdate
+      type:
+        scalar: numeric
+    - name: needsBackupModification
+      type:
+        scalar: numeric
+    - name: needsBackupPauseToggle
+      type:
+        scalar: numeric
+    - name: needsBackupStart
+      type:
+        scalar: numeric
+    - name: needsBackupStop
+      type:
+        scalar: numeric
+    - name: reconciled
+      type:
+        scalar: numeric
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupMode
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupState
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupTag
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupType
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BlobStoreConfiguration
+  map:
+    fields:
+    - name: accountName
+      type:
+        scalar: string
+    - name: backupName
+      type:
+        scalar: string
+    - name: bucket
+      type:
+        scalar: string
+    - name: urlParameters
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.URLParameter
+          elementRelationship: atomic
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BuggifyConfig
+  map:
+    fields:
+    - name: blockRemoval
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupID
+          elementRelationship: atomic
+    - name: crashLoop
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupID
+          elementRelationship: atomic
+    - name: crashLoopContainers
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.CrashLoopContainerObject
+          elementRelationship: atomic
+    - name: emptyMonitorConf
+      type:
+        scalar: boolean
+    - name: ignoreDuringRestart
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupID
+          elementRelationship: atomic
+    - name: noSchedule
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupID
+          elementRelationship: atomic
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ClusterGenerationStatus
+  map:
+    fields:
+    - name: hasExtraListeners
+      type:
+        scalar: numeric
+    - name: hasPendingRemoval
+      type:
+        scalar: numeric
+    - name: hasUnhealthyProcess
+      type:
+        scalar: numeric
+    - name: missingDatabaseStatus
+      type:
+        scalar: numeric
+    - name: needsBounce
+      type:
+        scalar: numeric
+    - name: needsConfigurationChange
+      type:
+        scalar: numeric
+    - name: needsCoordinatorChange
+      type:
+        scalar: numeric
+    - name: needsGrow
+      type:
+        scalar: numeric
+    - name: needsLockConfigurationChanges
+      type:
+        scalar: numeric
+    - name: needsMonitorConfUpdate
+      type:
+        scalar: numeric
+    - name: needsPodDeletion
+      type:
+        scalar: numeric
+    - name: needsServiceUpdate
+      type:
+        scalar: numeric
+    - name: needsShrink
+      type:
+        scalar: numeric
+    - name: reconciled
+      type:
+        scalar: numeric
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ClusterHealth
+  map:
+    fields:
+    - name: available
+      type:
+        scalar: boolean
+    - name: dataMovementPriority
+      type:
+        scalar: numeric
+    - name: fullReplication
+      type:
+        scalar: boolean
+    - name: healthy
+      type:
+        scalar: boolean
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ConnectionString
+  map:
+    fields:
+    - name: coordinators
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: databaseName
+      type:
+        scalar: string
+    - name: generationID
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ContainerOverrides
+  map:
+    fields:
+    - name: enableLivenessProbe
+      type:
+        scalar: boolean
+    - name: enableReadinessProbe
+      type:
+        scalar: boolean
+    - name: enableTls
+      type:
+        scalar: boolean
+    - name: imageConfigs
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ImageConfig
+          elementRelationship: atomic
+    - name: monitorVersion
+      type:
+        scalar: string
+    - name: peerVerificationRules
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.CoordinatorSelectionSetting
+  map:
+    fields:
+    - name: priority
+      type:
+        scalar: numeric
+    - name: processClass
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessClass
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.CrashLoopContainerObject
+  map:
+    fields:
+    - name: containerName
+      type:
+        scalar: string
+    - name: targets
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupID
+          elementRelationship: atomic
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.DataCenter
+  map:
+    fields:
+    - name: id
+      type:
+        scalar: string
+    - name: priority
+      type:
+        scalar: numeric
+    - name: satellite
+      type:
+        scalar: numeric
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.DatabaseConfiguration
+  map:
+    fields:
+    - name: commit_proxies
+      type:
+        scalar: numeric
+    - name: excluded_servers
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ExcludedServers
+          elementRelationship: atomic
+    - name: grv_proxies
+      type:
+        scalar: numeric
+    - name: log_routers
+      type:
+        scalar: numeric
+    - name: log_spill
+      type:
+        scalar: numeric
+    - name: log_version
+      type:
+        scalar: numeric
+    - name: logs
+      type:
+        scalar: numeric
+    - name: perpetual_storage_wiggle
+      type:
+        scalar: numeric
+    - name: perpetual_storage_wiggle_engine
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.StorageEngine
+    - name: perpetual_storage_wiggle_locality
+      type:
+        scalar: string
+    - name: proxies
+      type:
+        scalar: numeric
+    - name: redundancy_mode
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.RedundancyMode
+    - name: regions
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.Region
+          elementRelationship: atomic
+    - name: remote_logs
+      type:
+        scalar: numeric
+    - name: resolvers
+      type:
+        scalar: numeric
+    - name: storage
+      type:
+        scalar: numeric
+    - name: storage_engine
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.StorageEngine
+      default: ssd-2
+    - name: storage_migration_type
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.StorageMigrationType
+    - name: usable_regions
+      type:
+        scalar: numeric
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.DatabaseInteractionMode
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ExcludedServers
+  map:
+    fields:
+    - name: address
+      type:
+        scalar: string
+    - name: locality
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FaultDomain
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBBackup
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBBackupSpec
+    - name: status
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBBackupStatus
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBBackupSpec
+  map:
+    fields:
+    - name: agentCount
+      type:
+        scalar: numeric
+    - name: allowTagOverride
+      type:
+        scalar: boolean
+      default: false
+    - name: backupDeploymentMetadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: backupMode
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupMode
+      default: continuous
+    - name: backupState
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupState
+    - name: backupType
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupType
+      default: backup_agent
+    - name: blobStoreConfiguration
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BlobStoreConfiguration
+    - name: clusterName
+      type:
+        scalar: string
+    - name: customParameters
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBCustomParameters
+    - name: dataCenter
+      type:
+        scalar: string
+    - name: deletionPolicy
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupDeletionPolicy
+      default: noop
+    - name: encryptionKeyPath
+      type:
+        scalar: string
+    - name: imageType
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ImageType
+      default: split
+    - name: mainContainer
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ContainerOverrides
+    - name: podTemplateSpec
+      type:
+        namedType: io.k8s.api.core.v1.PodTemplateSpec
+    - name: sidecarContainer
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ContainerOverrides
+    - name: snapshotPeriodSeconds
+      type:
+        scalar: numeric
+    - name: tag
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupTag
+    - name: version
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBBackupStatus
+  map:
+    fields:
+    - name: agentCount
+      type:
+        scalar: numeric
+    - name: backupDetails
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBBackupStatusBackupDetails
+    - name: deploymentConfigured
+      type:
+        scalar: boolean
+    - name: generations
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BackupGenerationStatus
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBBackupStatusBackupDetails
+  map:
+    fields:
+    - name: paused
+      type:
+        scalar: boolean
+    - name: restorable
+      type:
+        scalar: boolean
+    - name: running
+      type:
+        scalar: boolean
+    - name: snapshotTime
+      type:
+        scalar: numeric
+    - name: tag
+      type:
+        scalar: string
+    - name: url
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBCluster
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBClusterSpec
+    - name: status
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBClusterStatus
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBClusterAutomationOptions
+  map:
+    fields:
+    - name: cacheDatabaseStatusForReconciliation
+      type:
+        scalar: boolean
+    - name: configureDatabase
+      type:
+        scalar: boolean
+    - name: databaseInteractionMode
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.DatabaseInteractionMode
+    - name: deletionMode
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.PodUpdateMode
+      default: Zone
+    - name: failedPodDurationSeconds
+      type:
+        scalar: numeric
+    - name: ignoreLogGroupsForUpgrade
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LogGroup
+          elementRelationship: atomic
+    - name: ignoreMissingProcessesSeconds
+      type:
+        scalar: numeric
+    - name: ignorePendingPodsDuration
+      type:
+        namedType: Duration.time
+    - name: ignoreTerminatingPodsSeconds
+      type:
+        scalar: numeric
+    - name: killProcesses
+      type:
+        scalar: boolean
+    - name: maintenanceModeOptions
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.MaintenanceModeOptions
+    - name: maxConcurrentReplacements
+      type:
+        scalar: numeric
+    - name: podUpdateStrategy
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.PodUpdateStrategy
+      default: ReplaceTransactionSystem
+    - name: removalMode
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.PodUpdateMode
+      default: Zone
+    - name: replacements
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.AutomaticReplacementOptions
+    - name: synchronizationMode
+      type:
+        scalar: string
+      default: local
+    - name: useLocalitiesForExclusion
+      type:
+        scalar: boolean
+    - name: useManagementAPI
+      type:
+        scalar: boolean
+    - name: useNonBlockingExcludes
+      type:
+        scalar: boolean
+    - name: waitBetweenRemovalsSeconds
+      type:
+        scalar: numeric
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBClusterFaultDomain
+  map:
+    fields:
+    - name: key
+      type:
+        scalar: string
+    - name: value
+      type:
+        scalar: string
+    - name: valueFrom
+      type:
+        scalar: string
+    - name: zoneCount
+      type:
+        scalar: numeric
+    - name: zoneIndex
+      type:
+        scalar: numeric
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBClusterSpec
+  map:
+    fields:
+    - name: automationOptions
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBClusterAutomationOptions
+    - name: buggify
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BuggifyConfig
+    - name: configMap
+      type:
+        namedType: io.k8s.api.core.v1.ConfigMap
+    - name: coordinatorSelection
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.CoordinatorSelectionSetting
+          elementRelationship: atomic
+    - name: dataCenter
+      type:
+        scalar: string
+    - name: dataHall
+      type:
+        scalar: string
+    - name: databaseConfiguration
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.DatabaseConfiguration
+    - name: faultDomain
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBClusterFaultDomain
+    - name: ignoreUpgradabilityChecks
+      type:
+        scalar: boolean
+    - name: imageType
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ImageType
+      default: unified
+    - name: labels
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LabelConfig
+    - name: lockOptions
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LockOptions
+    - name: logGroup
+      type:
+        scalar: string
+    - name: logServersPerPod
+      type:
+        scalar: numeric
+    - name: mainContainer
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ContainerOverrides
+    - name: maxZonesWithUnavailablePods
+      type:
+        scalar: numeric
+    - name: minimumUptimeSecondsForBounce
+      type:
+        scalar: numeric
+      default: 600
+    - name: partialConnectionString
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ConnectionString
+    - name: processCounts
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessCounts
+    - name: processGroupIDPrefix
+      type:
+        scalar: string
+    - name: processGroupsToRemove
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupID
+          elementRelationship: atomic
+    - name: processGroupsToRemoveWithoutExclusion
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupID
+          elementRelationship: atomic
+    - name: processes
+      type:
+        map:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessSettings
+    - name: replaceInstancesWhenResourcesChange
+      type:
+        scalar: boolean
+      default: false
+    - name: routing
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.RoutingConfig
+    - name: seedConnectionString
+      type:
+        scalar: string
+    - name: sidecarContainer
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ContainerOverrides
+    - name: sidecarVariables
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: skip
+      type:
+        scalar: boolean
+      default: false
+    - name: storageServersPerPod
+      type:
+        scalar: numeric
+    - name: trustedCAs
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: useExplicitListenAddress
+      type:
+        scalar: boolean
+    - name: version
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBClusterStatus
+  map:
+    fields:
+    - name: configured
+      type:
+        scalar: boolean
+    - name: connectionString
+      type:
+        scalar: string
+    - name: databaseConfiguration
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.DatabaseConfiguration
+    - name: desiredProcessGroups
+      type:
+        scalar: numeric
+    - name: generations
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ClusterGenerationStatus
+    - name: hasIncorrectConfigMap
+      type:
+        scalar: boolean
+    - name: hasIncorrectServiceConfig
+      type:
+        scalar: boolean
+    - name: hasListenIPsForAllPods
+      type:
+        scalar: boolean
+    - name: health
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ClusterHealth
+    - name: imageTypes
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ImageType
+          elementRelationship: atomic
+    - name: locks
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LockSystemStatus
+    - name: logServersPerDisk
+      type:
+        list:
+          elementType:
+            scalar: numeric
+          elementRelationship: atomic
+    - name: maintenanceModeInfo
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.MaintenanceModeInfo
+    - name: monitorVersion
+      type:
+        scalar: string
+    - name: needsNewCoordinators
+      type:
+        scalar: boolean
+    - name: processGroups
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupStatus
+          elementRelationship: atomic
+    - name: reconciledProcessGroups
+      type:
+        scalar: numeric
+    - name: requiredAddresses
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.RequiredAddressSet
+    - name: runningVersion
+      type:
+        scalar: string
+    - name: storageServersPerDisk
+      type:
+        list:
+          elementType:
+            scalar: numeric
+          elementRelationship: atomic
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBCustomParameter
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBCustomParameters
+  list:
+    elementType:
+      namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBCustomParameter
+    elementRelationship: atomic
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBKeyRange
+  map:
+    fields:
+    - name: end
+      type:
+        scalar: string
+    - name: start
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBRestore
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBRestoreSpec
+    - name: status
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBRestoreStatus
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBRestoreSpec
+  map:
+    fields:
+    - name: backupVersion
+      type:
+        scalar: numeric
+    - name: blobStoreConfiguration
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.BlobStoreConfiguration
+    - name: customParameters
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBCustomParameters
+    - name: destinationClusterName
+      type:
+        scalar: string
+    - name: encryptionKeyPath
+      type:
+        scalar: string
+    - name: keyRanges
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBKeyRange
+          elementRelationship: atomic
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBRestoreState
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBRestoreStatus
+  map:
+    fields:
+    - name: running
+      type:
+        scalar: boolean
+    - name: state
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBRestoreState
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ImageConfig
+  map:
+    fields:
+    - name: baseImage
+      type:
+        scalar: string
+    - name: tag
+      type:
+        scalar: string
+    - name: tagSuffix
+      type:
+        scalar: string
+    - name: version
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ImageType
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LabelConfig
+  map:
+    fields:
+    - name: filterOnOwnerReference
+      type:
+        scalar: boolean
+    - name: matchLabels
+      type:
+        map:
+          elementType:
+            scalar: string
+    - name: processClassLabels
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: processGroupIDLabels
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: resourceLabels
+      type:
+        map:
+          elementType:
+            scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LockDenyListEntry
+  map:
+    fields:
+    - name: allow
+      type:
+        scalar: boolean
+    - name: id
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LockOptions
+  map:
+    fields:
+    - name: denyList
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LockDenyListEntry
+          elementRelationship: atomic
+    - name: disableLocks
+      type:
+        scalar: boolean
+    - name: lockDurationMinutes
+      type:
+        scalar: numeric
+    - name: lockKeyPrefix
+      type:
+        scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LockSystemStatus
+  map:
+    fields:
+    - name: lockDenyList
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.LogGroup
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.Machine
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.MaintenanceModeInfo
+  map:
+    fields:
+    - name: processGroups
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: startTimestamp
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+    - name: zoneID
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FaultDomain
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.MaintenanceModeOptions
+  map:
+    fields:
+    - name: UseMaintenanceModeChecker
+      type:
+        scalar: boolean
+    - name: maintenanceModeTimeSeconds
+      type:
+        scalar: numeric
+    - name: resetMaintenanceMode
+      type:
+        scalar: boolean
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.PodUpdateMode
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.PodUpdateStrategy
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessClass
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessCounts
+  map:
+    fields:
+    - name: backup
+      type:
+        scalar: numeric
+    - name: cluster_controller
+      type:
+        scalar: numeric
+    - name: commit_proxy
+      type:
+        scalar: numeric
+    - name: coordinator
+      type:
+        scalar: numeric
+    - name: data_distributor
+      type:
+        scalar: numeric
+    - name: fast_restore
+      type:
+        scalar: numeric
+    - name: grv_proxy
+      type:
+        scalar: numeric
+    - name: log
+      type:
+        scalar: numeric
+    - name: master
+      type:
+        scalar: numeric
+    - name: proxy
+      type:
+        scalar: numeric
+    - name: ratekeeper
+      type:
+        scalar: numeric
+    - name: resolution
+      type:
+        scalar: numeric
+    - name: router
+      type:
+        scalar: numeric
+    - name: stateless
+      type:
+        scalar: numeric
+    - name: storage
+      type:
+        scalar: numeric
+    - name: storage_cache
+      type:
+        scalar: numeric
+    - name: test
+      type:
+        scalar: numeric
+    - name: tester
+      type:
+        scalar: numeric
+    - name: transaction
+      type:
+        scalar: numeric
+    - name: unset
+      type:
+        scalar: numeric
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupCondition
+  map:
+    fields:
+    - name: timestamp
+      type:
+        scalar: numeric
+    - name: type
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupConditionType
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupConditionType
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupID
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupStatus
+  map:
+    fields:
+    - name: addresses
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: exclusionSkipped
+      type:
+        scalar: boolean
+    - name: exclusionTimestamp
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+    - name: faultDomain
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FaultDomain
+    - name: machine
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.Machine
+    - name: processClass
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessClass
+    - name: processGroupConditions
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupCondition
+          elementRelationship: atomic
+    - name: processGroupID
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessGroupID
+    - name: removalTimestamp
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessSettings
+  map:
+    fields:
+    - name: customParameters
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBCustomParameters
+    - name: podTemplate
+      type:
+        namedType: io.k8s.api.core.v1.PodTemplateSpec
+    - name: volumeClaimTemplate
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeClaim
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.PublicIPSource
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.RedundancyMode
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.Region
+  map:
+    fields:
+    - name: datacenters
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.DataCenter
+          elementRelationship: atomic
+    - name: satellite_logs
+      type:
+        scalar: numeric
+    - name: satellite_redundancy_mode
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.RedundancyMode
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.RequiredAddressSet
+  map:
+    fields:
+    - name: nonTLS
+      type:
+        scalar: boolean
+    - name: tls
+      type:
+        scalar: boolean
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.RoutingConfig
+  map:
+    fields:
+    - name: defineDNSLocalityFields
+      type:
+        scalar: boolean
+    - name: dnsDomain
+      type:
+        scalar: string
+    - name: headlessService
+      type:
+        scalar: boolean
+    - name: podIPFamily
+      type:
+        scalar: numeric
+    - name: publicIPSource
+      type:
+        namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.PublicIPSource
+    - name: useDNSInClusterFile
+      type:
+        scalar: boolean
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.StorageEngine
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.StorageMigrationType
+  scalar: string
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.TaintReplacementOption
+  map:
+    fields:
+    - name: durationInSeconds
+      type:
+        scalar: numeric
+    - name: key
+      type:
+        scalar: string
+    - name: processClasses
+      type:
+        list:
+          elementType:
+            namedType: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.ProcessClass
+          elementRelationship: associative
+- name: com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.URLParameter
+  scalar: string
+- name: io.k8s.api.core.v1.AWSElasticBlockStoreVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+    - name: partition
+      type:
+        scalar: numeric
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: volumeID
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.Affinity
+  map:
+    fields:
+    - name: nodeAffinity
+      type:
+        namedType: io.k8s.api.core.v1.NodeAffinity
+    - name: podAffinity
+      type:
+        namedType: io.k8s.api.core.v1.PodAffinity
+    - name: podAntiAffinity
+      type:
+        namedType: io.k8s.api.core.v1.PodAntiAffinity
+- name: io.k8s.api.core.v1.AppArmorProfile
+  map:
+    fields:
+    - name: localhostProfile
+      type:
+        scalar: string
+    - name: type
+      type:
+        namedType: io.k8s.api.core.v1.AppArmorProfileType
+- name: io.k8s.api.core.v1.AppArmorProfileType
+  scalar: string
+- name: io.k8s.api.core.v1.AzureDataDiskCachingMode
+  scalar: string
+- name: io.k8s.api.core.v1.AzureDataDiskKind
+  scalar: string
+- name: io.k8s.api.core.v1.AzureDiskVolumeSource
+  map:
+    fields:
+    - name: cachingMode
+      type:
+        namedType: io.k8s.api.core.v1.AzureDataDiskCachingMode
+    - name: diskName
+      type:
+        scalar: string
+    - name: diskURI
+      type:
+        scalar: string
+    - name: fsType
+      type:
+        scalar: string
+      default: ext4
+    - name: kind
+      type:
+        namedType: io.k8s.api.core.v1.AzureDataDiskKind
+    - name: readOnly
+      type:
+        scalar: boolean
+      default: false
+- name: io.k8s.api.core.v1.AzureFileVolumeSource
+  map:
+    fields:
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: secretName
+      type:
+        scalar: string
+    - name: shareName
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.CSIVolumeSource
+  map:
+    fields:
+    - name: driver
+      type:
+        scalar: string
+    - name: fsType
+      type:
+        scalar: string
+    - name: nodePublishSecretRef
+      type:
+        namedType: io.k8s.api.core.v1.LocalObjectReference
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: volumeAttributes
+      type:
+        map:
+          elementType:
+            scalar: string
+- name: io.k8s.api.core.v1.Capabilities
+  map:
+    fields:
+    - name: add
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.Capability
+          elementRelationship: atomic
+    - name: drop
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.Capability
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.Capability
+  scalar: string
+- name: io.k8s.api.core.v1.CephFSVolumeSource
+  map:
+    fields:
+    - name: monitors
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: path
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: secretFile
+      type:
+        scalar: string
+    - name: secretRef
+      type:
+        namedType: io.k8s.api.core.v1.LocalObjectReference
+    - name: user
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.CinderVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: secretRef
+      type:
+        namedType: io.k8s.api.core.v1.LocalObjectReference
+    - name: volumeID
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.ClaimResourceStatus
+  scalar: string
+- name: io.k8s.api.core.v1.ClusterTrustBundleProjection
+  map:
+    fields:
+    - name: labelSelector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+    - name: name
+      type:
+        scalar: string
+    - name: optional
+      type:
+        scalar: boolean
+    - name: path
+      type:
+        scalar: string
+    - name: signerName
+      type:
+        scalar: string
+    - name: user
+      type:
+        scalar: numeric
+- name: io.k8s.api.core.v1.ConditionStatus
+  scalar: string
+- name: io.k8s.api.core.v1.ConfigMap
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: binaryData
+      type:
+        map:
+          elementType:
+            scalar: string
+    - name: data
+      type:
+        map:
+          elementType:
+            scalar: string
+    - name: immutable
+      type:
+        scalar: boolean
+    - name: kind
+      type:
+        scalar: string
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+- name: io.k8s.api.core.v1.ConfigMapEnvSource
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+      default: ""
+    - name: optional
+      type:
+        scalar: boolean
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.ConfigMapKeySelector
+  map:
+    fields:
+    - name: key
+      type:
+        scalar: string
+    - name: name
+      type:
+        scalar: string
+      default: ""
+    - name: optional
+      type:
+        scalar: boolean
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.ConfigMapProjection
+  map:
+    fields:
+    - name: items
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.KeyToPath
+          elementRelationship: atomic
+    - name: name
+      type:
+        scalar: string
+      default: ""
+    - name: optional
+      type:
+        scalar: boolean
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.ConfigMapVolumeSource
+  map:
+    fields:
+    - name: defaultMode
+      type:
+        scalar: numeric
+    - name: defaultUser
+      type:
+        scalar: numeric
+    - name: items
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.KeyToPath
+          elementRelationship: atomic
+    - name: name
+      type:
+        scalar: string
+      default: ""
+    - name: optional
+      type:
+        scalar: boolean
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.Container
+  map:
+    fields:
+    - name: args
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: command
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: env
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.EnvVar
+          elementRelationship: associative
+          keys:
+          - name
+    - name: envFrom
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.EnvFromSource
+          elementRelationship: atomic
+    - name: image
+      type:
+        scalar: string
+    - name: imagePullPolicy
+      type:
+        namedType: io.k8s.api.core.v1.PullPolicy
+    - name: lifecycle
+      type:
+        namedType: io.k8s.api.core.v1.Lifecycle
+    - name: livenessProbe
+      type:
+        namedType: io.k8s.api.core.v1.Probe
+    - name: name
+      type:
+        scalar: string
+    - name: ports
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.ContainerPort
+          elementRelationship: associative
+          keys:
+          - containerPort
+          - protocol
+    - name: readinessProbe
+      type:
+        namedType: io.k8s.api.core.v1.Probe
+    - name: resizePolicy
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.ContainerResizePolicy
+          elementRelationship: atomic
+    - name: resources
+      type:
+        namedType: io.k8s.api.core.v1.ResourceRequirements
+    - name: restartPolicy
+      type:
+        namedType: io.k8s.api.core.v1.ContainerRestartPolicy
+    - name: restartPolicyRules
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.ContainerRestartRule
+          elementRelationship: atomic
+    - name: securityContext
+      type:
+        namedType: io.k8s.api.core.v1.SecurityContext
+    - name: startupProbe
+      type:
+        namedType: io.k8s.api.core.v1.Probe
+    - name: stdin
+      type:
+        scalar: boolean
+    - name: stdinOnce
+      type:
+        scalar: boolean
+    - name: terminationMessagePath
+      type:
+        scalar: string
+    - name: terminationMessagePolicy
+      type:
+        namedType: io.k8s.api.core.v1.TerminationMessagePolicy
+    - name: tty
+      type:
+        scalar: boolean
+    - name: volumeDevices
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.VolumeDevice
+          elementRelationship: associative
+          keys:
+          - devicePath
+    - name: volumeMounts
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.VolumeMount
+          elementRelationship: associative
+          keys:
+          - mountPath
+    - name: workingDir
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.ContainerPort
+  map:
+    fields:
+    - name: containerPort
+      type:
+        scalar: numeric
+    - name: hostIP
+      type:
+        scalar: string
+    - name: hostPort
+      type:
+        scalar: numeric
+    - name: name
+      type:
+        scalar: string
+    - name: protocol
+      type:
+        namedType: io.k8s.api.core.v1.Protocol
+      default: TCP
+- name: io.k8s.api.core.v1.ContainerResizePolicy
+  map:
+    fields:
+    - name: resourceName
+      type:
+        namedType: io.k8s.api.core.v1.ResourceName
+    - name: restartPolicy
+      type:
+        namedType: io.k8s.api.core.v1.ResourceResizeRestartPolicy
+- name: io.k8s.api.core.v1.ContainerRestartPolicy
+  scalar: string
+- name: io.k8s.api.core.v1.ContainerRestartRule
+  map:
+    fields:
+    - name: action
+      type:
+        namedType: io.k8s.api.core.v1.ContainerRestartRuleAction
+    - name: exitCodes
+      type:
+        namedType: io.k8s.api.core.v1.ContainerRestartRuleOnExitCodes
+- name: io.k8s.api.core.v1.ContainerRestartRuleAction
+  scalar: string
+- name: io.k8s.api.core.v1.ContainerRestartRuleOnExitCodes
+  map:
+    fields:
+    - name: operator
+      type:
+        namedType: io.k8s.api.core.v1.ContainerRestartRuleOnExitCodesOperator
+    - name: values
+      type:
+        list:
+          elementType:
+            scalar: numeric
+          elementRelationship: associative
+- name: io.k8s.api.core.v1.ContainerRestartRuleOnExitCodesOperator
+  scalar: string
+- name: io.k8s.api.core.v1.DNSPolicy
+  scalar: string
+- name: io.k8s.api.core.v1.DownwardAPIProjection
+  map:
+    fields:
+    - name: items
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.DownwardAPIVolumeFile
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.DownwardAPIVolumeFile
+  map:
+    fields:
+    - name: fieldRef
+      type:
+        namedType: io.k8s.api.core.v1.ObjectFieldSelector
+    - name: mode
+      type:
+        scalar: numeric
+    - name: path
+      type:
+        scalar: string
+    - name: resourceFieldRef
+      type:
+        namedType: io.k8s.api.core.v1.ResourceFieldSelector
+    - name: user
+      type:
+        scalar: numeric
+- name: io.k8s.api.core.v1.DownwardAPIVolumeSource
+  map:
+    fields:
+    - name: defaultMode
+      type:
+        scalar: numeric
+    - name: defaultUser
+      type:
+        scalar: numeric
+    - name: items
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.DownwardAPIVolumeFile
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.EmptyDirVolumeSource
+  map:
+    fields:
+    - name: medium
+      type:
+        namedType: io.k8s.api.core.v1.StorageMedium
+    - name: mode
+      type:
+        scalar: numeric
+    - name: sizeLimit
+      type:
+        namedType: io.k8s.apimachinery.pkg.api.resource.Quantity
+- name: io.k8s.api.core.v1.EnvFromSource
+  map:
+    fields:
+    - name: configMapRef
+      type:
+        namedType: io.k8s.api.core.v1.ConfigMapEnvSource
+    - name: prefix
+      type:
+        scalar: string
+    - name: secretRef
+      type:
+        namedType: io.k8s.api.core.v1.SecretEnvSource
+- name: io.k8s.api.core.v1.EnvVar
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+    - name: value
+      type:
+        scalar: string
+    - name: valueFrom
+      type:
+        namedType: io.k8s.api.core.v1.EnvVarSource
+- name: io.k8s.api.core.v1.EnvVarSource
+  map:
+    fields:
+    - name: configMapKeyRef
+      type:
+        namedType: io.k8s.api.core.v1.ConfigMapKeySelector
+    - name: fieldRef
+      type:
+        namedType: io.k8s.api.core.v1.ObjectFieldSelector
+    - name: fileKeyRef
+      type:
+        namedType: io.k8s.api.core.v1.FileKeySelector
+    - name: resourceFieldRef
+      type:
+        namedType: io.k8s.api.core.v1.ResourceFieldSelector
+    - name: secretKeyRef
+      type:
+        namedType: io.k8s.api.core.v1.SecretKeySelector
+- name: io.k8s.api.core.v1.EphemeralContainer
+  map:
+    fields:
+    - name: args
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: command
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: env
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.EnvVar
+          elementRelationship: associative
+          keys:
+          - name
+    - name: envFrom
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.EnvFromSource
+          elementRelationship: atomic
+    - name: image
+      type:
+        scalar: string
+    - name: imagePullPolicy
+      type:
+        namedType: io.k8s.api.core.v1.PullPolicy
+    - name: lifecycle
+      type:
+        namedType: io.k8s.api.core.v1.Lifecycle
+    - name: livenessProbe
+      type:
+        namedType: io.k8s.api.core.v1.Probe
+    - name: name
+      type:
+        scalar: string
+    - name: ports
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.ContainerPort
+          elementRelationship: associative
+          keys:
+          - containerPort
+          - protocol
+    - name: readinessProbe
+      type:
+        namedType: io.k8s.api.core.v1.Probe
+    - name: resizePolicy
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.ContainerResizePolicy
+          elementRelationship: atomic
+    - name: resources
+      type:
+        namedType: io.k8s.api.core.v1.ResourceRequirements
+    - name: restartPolicy
+      type:
+        namedType: io.k8s.api.core.v1.ContainerRestartPolicy
+    - name: restartPolicyRules
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.ContainerRestartRule
+          elementRelationship: atomic
+    - name: securityContext
+      type:
+        namedType: io.k8s.api.core.v1.SecurityContext
+    - name: startupProbe
+      type:
+        namedType: io.k8s.api.core.v1.Probe
+    - name: stdin
+      type:
+        scalar: boolean
+    - name: stdinOnce
+      type:
+        scalar: boolean
+    - name: targetContainerName
+      type:
+        scalar: string
+    - name: terminationMessagePath
+      type:
+        scalar: string
+    - name: terminationMessagePolicy
+      type:
+        namedType: io.k8s.api.core.v1.TerminationMessagePolicy
+    - name: tty
+      type:
+        scalar: boolean
+    - name: volumeDevices
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.VolumeDevice
+          elementRelationship: associative
+          keys:
+          - devicePath
+    - name: volumeMounts
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.VolumeMount
+          elementRelationship: associative
+          keys:
+          - mountPath
+    - name: workingDir
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.EphemeralVolumeSource
+  map:
+    fields:
+    - name: volumeClaimTemplate
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeClaimTemplate
+- name: io.k8s.api.core.v1.EvictionResponder
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+    - name: priority
+      type:
+        scalar: numeric
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.ExecAction
+  map:
+    fields:
+    - name: command
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.FCVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+    - name: lun
+      type:
+        scalar: numeric
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: targetWWNs
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: wwids
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.FileKeySelector
+  map:
+    fields:
+    - name: key
+      type:
+        scalar: string
+    - name: optional
+      type:
+        scalar: boolean
+      default: false
+    - name: path
+      type:
+        scalar: string
+    - name: volumeName
+      type:
+        scalar: string
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.FlexVolumeSource
+  map:
+    fields:
+    - name: driver
+      type:
+        scalar: string
+    - name: fsType
+      type:
+        scalar: string
+    - name: options
+      type:
+        map:
+          elementType:
+            scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: secretRef
+      type:
+        namedType: io.k8s.api.core.v1.LocalObjectReference
+- name: io.k8s.api.core.v1.FlockerVolumeSource
+  map:
+    fields:
+    - name: datasetName
+      type:
+        scalar: string
+    - name: datasetUUID
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.GCEPersistentDiskVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+    - name: partition
+      type:
+        scalar: numeric
+    - name: pdName
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+- name: io.k8s.api.core.v1.GRPCAction
+  map:
+    fields:
+    - name: mode
+      type:
+        namedType: io.k8s.api.core.v1.GRPCProbeMode
+    - name: port
+      type:
+        scalar: numeric
+    - name: service
+      type:
+        scalar: string
+      default: ""
+- name: io.k8s.api.core.v1.GRPCProbeMode
+  scalar: string
+- name: io.k8s.api.core.v1.GitRepoVolumeSource
+  map:
+    fields:
+    - name: directory
+      type:
+        scalar: string
+    - name: repository
+      type:
+        scalar: string
+    - name: revision
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.GlusterfsVolumeSource
+  map:
+    fields:
+    - name: endpoints
+      type:
+        scalar: string
+    - name: path
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+- name: io.k8s.api.core.v1.HTTPGetAction
+  map:
+    fields:
+    - name: host
+      type:
+        scalar: string
+    - name: httpHeaders
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.HTTPHeader
+          elementRelationship: atomic
+    - name: path
+      type:
+        scalar: string
+    - name: port
+      type:
+        namedType: io.k8s.apimachinery.pkg.util.intstr.IntOrString
+    - name: protocol
+      type:
+        namedType: io.k8s.api.core.v1.HTTPProtocol
+    - name: scheme
+      type:
+        namedType: io.k8s.api.core.v1.URIScheme
+- name: io.k8s.api.core.v1.HTTPHeader
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+    - name: value
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.HTTPProtocol
+  scalar: string
+- name: io.k8s.api.core.v1.HostAlias
+  map:
+    fields:
+    - name: hostnames
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: ip
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.HostPathType
+  scalar: string
+- name: io.k8s.api.core.v1.HostPathVolumeSource
+  map:
+    fields:
+    - name: path
+      type:
+        scalar: string
+    - name: type
+      type:
+        namedType: io.k8s.api.core.v1.HostPathType
+- name: io.k8s.api.core.v1.ISCSIVolumeSource
+  map:
+    fields:
+    - name: chapAuthDiscovery
+      type:
+        scalar: boolean
+    - name: chapAuthSession
+      type:
+        scalar: boolean
+    - name: fsType
+      type:
+        scalar: string
+    - name: initiatorName
+      type:
+        scalar: string
+    - name: iqn
+      type:
+        scalar: string
+    - name: iscsiInterface
+      type:
+        scalar: string
+      default: default
+    - name: lun
+      type:
+        scalar: numeric
+    - name: portals
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: secretRef
+      type:
+        namedType: io.k8s.api.core.v1.LocalObjectReference
+    - name: targetPortal
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.ImageVolumeSource
+  map:
+    fields:
+    - name: pullPolicy
+      type:
+        namedType: io.k8s.api.core.v1.PullPolicy
+    - name: reference
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.KeyToPath
+  map:
+    fields:
+    - name: key
+      type:
+        scalar: string
+    - name: mode
+      type:
+        scalar: numeric
+    - name: path
+      type:
+        scalar: string
+    - name: user
+      type:
+        scalar: numeric
+- name: io.k8s.api.core.v1.Lifecycle
+  map:
+    fields:
+    - name: postStart
+      type:
+        namedType: io.k8s.api.core.v1.LifecycleHandler
+    - name: preStop
+      type:
+        namedType: io.k8s.api.core.v1.LifecycleHandler
+    - name: stopSignal
+      type:
+        namedType: io.k8s.api.core.v1.Signal
+- name: io.k8s.api.core.v1.LifecycleHandler
+  map:
+    fields:
+    - name: exec
+      type:
+        namedType: io.k8s.api.core.v1.ExecAction
+    - name: httpGet
+      type:
+        namedType: io.k8s.api.core.v1.HTTPGetAction
+    - name: sleep
+      type:
+        namedType: io.k8s.api.core.v1.SleepAction
+    - name: tcpSocket
+      type:
+        namedType: io.k8s.api.core.v1.TCPSocketAction
+- name: io.k8s.api.core.v1.LocalObjectReference
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+      default: ""
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.ModifyVolumeStatus
+  map:
+    fields:
+    - name: status
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeClaimModifyVolumeStatus
+    - name: targetVolumeAttributesClassName
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.MountPropagationMode
+  scalar: string
+- name: io.k8s.api.core.v1.NFSVolumeSource
+  map:
+    fields:
+    - name: path
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: server
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.NodeAffinity
+  map:
+    fields:
+    - name: preferredDuringSchedulingIgnoredDuringExecution
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PreferredSchedulingTerm
+          elementRelationship: atomic
+    - name: requiredDuringSchedulingIgnoredDuringExecution
+      type:
+        namedType: io.k8s.api.core.v1.NodeSelector
+- name: io.k8s.api.core.v1.NodeInclusionPolicy
+  scalar: string
+- name: io.k8s.api.core.v1.NodeSelector
+  map:
+    fields:
+    - name: nodeSelectorTerms
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.NodeSelectorTerm
+          elementRelationship: atomic
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.NodeSelectorOperator
+  scalar: string
+- name: io.k8s.api.core.v1.NodeSelectorRequirement
+  map:
+    fields:
+    - name: key
+      type:
+        scalar: string
+    - name: operator
+      type:
+        namedType: io.k8s.api.core.v1.NodeSelectorOperator
+    - name: values
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.NodeSelectorTerm
+  map:
+    fields:
+    - name: matchExpressions
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.NodeSelectorRequirement
+          elementRelationship: atomic
+    - name: matchFields
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.NodeSelectorRequirement
+          elementRelationship: atomic
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.OSName
+  scalar: string
+- name: io.k8s.api.core.v1.ObjectFieldSelector
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: fieldPath
+      type:
+        scalar: string
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.PersistentVolumeAccessMode
+  scalar: string
+- name: io.k8s.api.core.v1.PersistentVolumeClaim
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeClaimSpec
+    - name: status
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeClaimStatus
+- name: io.k8s.api.core.v1.PersistentVolumeClaimCondition
+  map:
+    fields:
+    - name: lastProbeTime
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+    - name: lastTransitionTime
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+    - name: message
+      type:
+        scalar: string
+    - name: reason
+      type:
+        scalar: string
+    - name: status
+      type:
+        namedType: io.k8s.api.core.v1.ConditionStatus
+    - name: type
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeClaimConditionType
+- name: io.k8s.api.core.v1.PersistentVolumeClaimConditionType
+  scalar: string
+- name: io.k8s.api.core.v1.PersistentVolumeClaimModifyVolumeStatus
+  scalar: string
+- name: io.k8s.api.core.v1.PersistentVolumeClaimPhase
+  scalar: string
+- name: io.k8s.api.core.v1.PersistentVolumeClaimSpec
+  map:
+    fields:
+    - name: accessModes
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PersistentVolumeAccessMode
+          elementRelationship: atomic
+    - name: dataSource
+      type:
+        namedType: io.k8s.api.core.v1.TypedLocalObjectReference
+    - name: dataSourceRef
+      type:
+        namedType: io.k8s.api.core.v1.TypedObjectReference
+    - name: resources
+      type:
+        namedType: io.k8s.api.core.v1.VolumeResourceRequirements
+    - name: selector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+    - name: storageClassName
+      type:
+        scalar: string
+    - name: volumeAttributesClassName
+      type:
+        scalar: string
+    - name: volumeMode
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeMode
+    - name: volumeName
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.PersistentVolumeClaimStatus
+  map:
+    fields:
+    - name: accessModes
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PersistentVolumeAccessMode
+          elementRelationship: atomic
+    - name: allocatedResourceStatuses
+      type:
+        map:
+          elementType:
+            namedType: io.k8s.api.core.v1.ClaimResourceStatus
+          elementRelationship: separable
+    - name: allocatedResources
+      type:
+        namedType: io.k8s.api.core.v1.ResourceList
+    - name: capacity
+      type:
+        namedType: io.k8s.api.core.v1.ResourceList
+    - name: conditions
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PersistentVolumeClaimCondition
+          elementRelationship: associative
+          keys:
+          - type
+    - name: currentVolumeAttributesClassName
+      type:
+        scalar: string
+    - name: healthStatus
+      type:
+        namedType: io.k8s.api.core.v1.VolumeHealthStatus
+    - name: modifyVolumeStatus
+      type:
+        namedType: io.k8s.api.core.v1.ModifyVolumeStatus
+    - name: phase
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeClaimPhase
+- name: io.k8s.api.core.v1.PersistentVolumeClaimTemplate
+  map:
+    fields:
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeClaimSpec
+- name: io.k8s.api.core.v1.PersistentVolumeClaimVolumeSource
+  map:
+    fields:
+    - name: claimName
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+- name: io.k8s.api.core.v1.PersistentVolumeMode
+  scalar: string
+- name: io.k8s.api.core.v1.PhotonPersistentDiskVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+    - name: pdID
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.PodAffinity
+  map:
+    fields:
+    - name: preferredDuringSchedulingIgnoredDuringExecution
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.WeightedPodAffinityTerm
+          elementRelationship: atomic
+    - name: requiredDuringSchedulingIgnoredDuringExecution
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PodAffinityTerm
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.PodAffinityTerm
+  map:
+    fields:
+    - name: labelSelector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+    - name: matchLabelKeys
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: mismatchLabelKeys
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: namespaceSelector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+    - name: namespaces
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: topologyKey
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.PodAntiAffinity
+  map:
+    fields:
+    - name: preferredDuringSchedulingIgnoredDuringExecution
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.WeightedPodAffinityTerm
+          elementRelationship: atomic
+    - name: requiredDuringSchedulingIgnoredDuringExecution
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PodAffinityTerm
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.PodCertificateProjection
+  map:
+    fields:
+    - name: certificateChainPath
+      type:
+        scalar: string
+    - name: credentialBundlePath
+      type:
+        scalar: string
+    - name: keyPath
+      type:
+        scalar: string
+    - name: keyType
+      type:
+        scalar: string
+    - name: maxExpirationSeconds
+      type:
+        scalar: numeric
+    - name: signerName
+      type:
+        scalar: string
+    - name: user
+      type:
+        scalar: numeric
+    - name: userAnnotations
+      type:
+        map:
+          elementType:
+            scalar: string
+- name: io.k8s.api.core.v1.PodConditionType
+  scalar: string
+- name: io.k8s.api.core.v1.PodDNSConfig
+  map:
+    fields:
+    - name: nameservers
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: options
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PodDNSConfigOption
+          elementRelationship: atomic
+    - name: searches
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.PodDNSConfigOption
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+    - name: value
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.PodFSGroupChangePolicy
+  scalar: string
+- name: io.k8s.api.core.v1.PodOS
+  map:
+    fields:
+    - name: name
+      type:
+        namedType: io.k8s.api.core.v1.OSName
+- name: io.k8s.api.core.v1.PodReadinessGate
+  map:
+    fields:
+    - name: conditionType
+      type:
+        namedType: io.k8s.api.core.v1.PodConditionType
+- name: io.k8s.api.core.v1.PodResourceClaim
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+    - name: resourceClaimName
+      type:
+        scalar: string
+    - name: resourceClaimTemplateName
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.PodSELinuxChangePolicy
+  scalar: string
+- name: io.k8s.api.core.v1.PodSchedulingGate
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.PodSchedulingGroup
+  map:
+    fields:
+    - name: podGroupName
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.PodSecurityContext
+  map:
+    fields:
+    - name: appArmorProfile
+      type:
+        namedType: io.k8s.api.core.v1.AppArmorProfile
+    - name: fsGroup
+      type:
+        scalar: numeric
+    - name: fsGroupChangePolicy
+      type:
+        namedType: io.k8s.api.core.v1.PodFSGroupChangePolicy
+    - name: runAsGroup
+      type:
+        scalar: numeric
+    - name: runAsNonRoot
+      type:
+        scalar: boolean
+    - name: runAsUser
+      type:
+        scalar: numeric
+    - name: seLinuxChangePolicy
+      type:
+        namedType: io.k8s.api.core.v1.PodSELinuxChangePolicy
+    - name: seLinuxOptions
+      type:
+        namedType: io.k8s.api.core.v1.SELinuxOptions
+    - name: seccompProfile
+      type:
+        namedType: io.k8s.api.core.v1.SeccompProfile
+    - name: supplementalGroups
+      type:
+        list:
+          elementType:
+            scalar: numeric
+          elementRelationship: atomic
+    - name: supplementalGroupsPolicy
+      type:
+        namedType: io.k8s.api.core.v1.SupplementalGroupsPolicy
+    - name: sysctls
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.Sysctl
+          elementRelationship: atomic
+    - name: windowsOptions
+      type:
+        namedType: io.k8s.api.core.v1.WindowsSecurityContextOptions
+- name: io.k8s.api.core.v1.PodSpec
+  map:
+    fields:
+    - name: activeDeadlineSeconds
+      type:
+        scalar: numeric
+    - name: affinity
+      type:
+        namedType: io.k8s.api.core.v1.Affinity
+    - name: automountServiceAccountToken
+      type:
+        scalar: boolean
+    - name: containers
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.Container
+          elementRelationship: associative
+          keys:
+          - name
+    - name: dnsConfig
+      type:
+        namedType: io.k8s.api.core.v1.PodDNSConfig
+    - name: dnsPolicy
+      type:
+        namedType: io.k8s.api.core.v1.DNSPolicy
+    - name: enableServiceLinks
+      type:
+        scalar: boolean
+    - name: ephemeralContainers
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.EphemeralContainer
+          elementRelationship: associative
+          keys:
+          - name
+    - name: evictionResponders
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.EvictionResponder
+          elementRelationship: associative
+          keys:
+          - name
+    - name: hostAliases
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.HostAlias
+          elementRelationship: associative
+          keys:
+          - ip
+    - name: hostIPC
+      type:
+        scalar: boolean
+    - name: hostNetwork
+      type:
+        scalar: boolean
+    - name: hostPID
+      type:
+        scalar: boolean
+    - name: hostUsers
+      type:
+        scalar: boolean
+    - name: hostname
+      type:
+        scalar: string
+    - name: hostnameOverride
+      type:
+        scalar: string
+    - name: imagePullSecrets
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.LocalObjectReference
+          elementRelationship: associative
+          keys:
+          - name
+    - name: initContainers
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.Container
+          elementRelationship: associative
+          keys:
+          - name
+    - name: nodeName
+      type:
+        scalar: string
+    - name: nodeSelector
+      type:
+        map:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: os
+      type:
+        namedType: io.k8s.api.core.v1.PodOS
+    - name: overhead
+      type:
+        namedType: io.k8s.api.core.v1.ResourceList
+    - name: preemptionPolicy
+      type:
+        namedType: io.k8s.api.core.v1.PreemptionPolicy
+    - name: priority
+      type:
+        scalar: numeric
+    - name: priorityClassName
+      type:
+        scalar: string
+    - name: readinessGates
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PodReadinessGate
+          elementRelationship: atomic
+    - name: resourceClaims
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PodResourceClaim
+          elementRelationship: associative
+          keys:
+          - name
+    - name: resources
+      type:
+        namedType: io.k8s.api.core.v1.ResourceRequirements
+    - name: restartPolicy
+      type:
+        namedType: io.k8s.api.core.v1.RestartPolicy
+    - name: runtimeClassName
+      type:
+        scalar: string
+    - name: schedulerName
+      type:
+        scalar: string
+    - name: schedulingGates
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.PodSchedulingGate
+          elementRelationship: associative
+          keys:
+          - name
+    - name: schedulingGroup
+      type:
+        namedType: io.k8s.api.core.v1.PodSchedulingGroup
+    - name: securityContext
+      type:
+        namedType: io.k8s.api.core.v1.PodSecurityContext
+    - name: serviceAccount
+      type:
+        scalar: string
+    - name: serviceAccountName
+      type:
+        scalar: string
+    - name: setHostnameAsFQDN
+      type:
+        scalar: boolean
+    - name: shareProcessNamespace
+      type:
+        scalar: boolean
+    - name: subdomain
+      type:
+        scalar: string
+    - name: terminationGracePeriodSeconds
+      type:
+        scalar: numeric
+    - name: tolerations
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.Toleration
+          elementRelationship: atomic
+    - name: topologySpreadConstraints
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.TopologySpreadConstraint
+          elementRelationship: associative
+          keys:
+          - topologyKey
+          - whenUnsatisfiable
+    - name: volumes
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.Volume
+          elementRelationship: associative
+          keys:
+          - name
+- name: io.k8s.api.core.v1.PodTemplateSpec
+  map:
+    fields:
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: io.k8s.api.core.v1.PodSpec
+- name: io.k8s.api.core.v1.PortworxVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: volumeID
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.PreemptionPolicy
+  scalar: string
+- name: io.k8s.api.core.v1.PreferredSchedulingTerm
+  map:
+    fields:
+    - name: preference
+      type:
+        namedType: io.k8s.api.core.v1.NodeSelectorTerm
+    - name: weight
+      type:
+        scalar: numeric
+- name: io.k8s.api.core.v1.Probe
+  map:
+    fields:
+    - name: exec
+      type:
+        namedType: io.k8s.api.core.v1.ExecAction
+    - name: failureThreshold
+      type:
+        scalar: numeric
+    - name: grpc
+      type:
+        namedType: io.k8s.api.core.v1.GRPCAction
+    - name: httpGet
+      type:
+        namedType: io.k8s.api.core.v1.HTTPGetAction
+    - name: initialDelaySeconds
+      type:
+        scalar: numeric
+    - name: periodSeconds
+      type:
+        scalar: numeric
+    - name: successThreshold
+      type:
+        scalar: numeric
+    - name: tcpSocket
+      type:
+        namedType: io.k8s.api.core.v1.TCPSocketAction
+    - name: terminationGracePeriodSeconds
+      type:
+        scalar: numeric
+    - name: timeoutSeconds
+      type:
+        scalar: numeric
+- name: io.k8s.api.core.v1.ProcMountType
+  scalar: string
+- name: io.k8s.api.core.v1.ProjectedVolumeSource
+  map:
+    fields:
+    - name: defaultMode
+      type:
+        scalar: numeric
+    - name: defaultUser
+      type:
+        scalar: numeric
+    - name: sources
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.VolumeProjection
+          elementRelationship: atomic
+- name: io.k8s.api.core.v1.Protocol
+  scalar: string
+- name: io.k8s.api.core.v1.PullPolicy
+  scalar: string
+- name: io.k8s.api.core.v1.QuobyteVolumeSource
+  map:
+    fields:
+    - name: group
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: registry
+      type:
+        scalar: string
+    - name: tenant
+      type:
+        scalar: string
+    - name: user
+      type:
+        scalar: string
+    - name: volume
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.RBDVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+    - name: image
+      type:
+        scalar: string
+    - name: keyring
+      type:
+        scalar: string
+      default: /etc/ceph/keyring
+    - name: monitors
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: pool
+      type:
+        scalar: string
+      default: rbd
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: secretRef
+      type:
+        namedType: io.k8s.api.core.v1.LocalObjectReference
+    - name: user
+      type:
+        scalar: string
+      default: admin
+- name: io.k8s.api.core.v1.RecursiveReadOnlyMode
+  scalar: string
+- name: io.k8s.api.core.v1.ResourceClaim
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+    - name: request
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.ResourceFieldSelector
+  map:
+    fields:
+    - name: containerName
+      type:
+        scalar: string
+    - name: divisor
+      type:
+        namedType: io.k8s.apimachinery.pkg.api.resource.Quantity
+    - name: resource
+      type:
+        scalar: string
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.ResourceList
+  map:
+    elementType:
+      namedType: io.k8s.apimachinery.pkg.api.resource.Quantity
+- name: io.k8s.api.core.v1.ResourceName
+  scalar: string
+- name: io.k8s.api.core.v1.ResourceRequirements
+  map:
+    fields:
+    - name: claims
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.ResourceClaim
+          elementRelationship: associative
+          keys:
+          - name
+    - name: limits
+      type:
+        namedType: io.k8s.api.core.v1.ResourceList
+    - name: requests
+      type:
+        namedType: io.k8s.api.core.v1.ResourceList
+- name: io.k8s.api.core.v1.ResourceResizeRestartPolicy
+  scalar: string
+- name: io.k8s.api.core.v1.RestartPolicy
+  scalar: string
+- name: io.k8s.api.core.v1.SELinuxOptions
+  map:
+    fields:
+    - name: level
+      type:
+        scalar: string
+    - name: role
+      type:
+        scalar: string
+    - name: type
+      type:
+        scalar: string
+    - name: user
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.ScaleIOVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+      default: xfs
+    - name: gateway
+      type:
+        scalar: string
+    - name: protectionDomain
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: secretRef
+      type:
+        namedType: io.k8s.api.core.v1.LocalObjectReference
+    - name: sslEnabled
+      type:
+        scalar: boolean
+    - name: storageMode
+      type:
+        scalar: string
+      default: ThinProvisioned
+    - name: storagePool
+      type:
+        scalar: string
+    - name: system
+      type:
+        scalar: string
+    - name: volumeName
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.SeccompProfile
+  map:
+    fields:
+    - name: localhostProfile
+      type:
+        scalar: string
+    - name: type
+      type:
+        namedType: io.k8s.api.core.v1.SeccompProfileType
+- name: io.k8s.api.core.v1.SeccompProfileType
+  scalar: string
+- name: io.k8s.api.core.v1.SecretEnvSource
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+      default: ""
+    - name: optional
+      type:
+        scalar: boolean
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.SecretKeySelector
+  map:
+    fields:
+    - name: key
+      type:
+        scalar: string
+    - name: name
+      type:
+        scalar: string
+      default: ""
+    - name: optional
+      type:
+        scalar: boolean
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.SecretProjection
+  map:
+    fields:
+    - name: items
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.KeyToPath
+          elementRelationship: atomic
+    - name: name
+      type:
+        scalar: string
+      default: ""
+    - name: optional
+      type:
+        scalar: boolean
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.SecretVolumeSource
+  map:
+    fields:
+    - name: defaultMode
+      type:
+        scalar: numeric
+    - name: defaultUser
+      type:
+        scalar: numeric
+    - name: items
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.KeyToPath
+          elementRelationship: atomic
+    - name: optional
+      type:
+        scalar: boolean
+    - name: secretName
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.SecurityContext
+  map:
+    fields:
+    - name: allowPrivilegeEscalation
+      type:
+        scalar: boolean
+    - name: appArmorProfile
+      type:
+        namedType: io.k8s.api.core.v1.AppArmorProfile
+    - name: capabilities
+      type:
+        namedType: io.k8s.api.core.v1.Capabilities
+    - name: privileged
+      type:
+        scalar: boolean
+    - name: procMount
+      type:
+        namedType: io.k8s.api.core.v1.ProcMountType
+    - name: readOnlyRootFilesystem
+      type:
+        scalar: boolean
+    - name: runAsGroup
+      type:
+        scalar: numeric
+    - name: runAsNonRoot
+      type:
+        scalar: boolean
+    - name: runAsUser
+      type:
+        scalar: numeric
+    - name: seLinuxOptions
+      type:
+        namedType: io.k8s.api.core.v1.SELinuxOptions
+    - name: seccompProfile
+      type:
+        namedType: io.k8s.api.core.v1.SeccompProfile
+    - name: windowsOptions
+      type:
+        namedType: io.k8s.api.core.v1.WindowsSecurityContextOptions
+- name: io.k8s.api.core.v1.ServiceAccountTokenProjection
+  map:
+    fields:
+    - name: audience
+      type:
+        scalar: string
+    - name: expirationSeconds
+      type:
+        scalar: numeric
+    - name: path
+      type:
+        scalar: string
+    - name: user
+      type:
+        scalar: numeric
+- name: io.k8s.api.core.v1.Signal
+  scalar: string
+- name: io.k8s.api.core.v1.SleepAction
+  map:
+    fields:
+    - name: seconds
+      type:
+        scalar: numeric
+- name: io.k8s.api.core.v1.StorageMedium
+  scalar: string
+- name: io.k8s.api.core.v1.StorageOSVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: secretRef
+      type:
+        namedType: io.k8s.api.core.v1.LocalObjectReference
+    - name: volumeName
+      type:
+        scalar: string
+    - name: volumeNamespace
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.SupplementalGroupsPolicy
+  scalar: string
+- name: io.k8s.api.core.v1.Sysctl
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+    - name: value
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.TCPSocketAction
+  map:
+    fields:
+    - name: host
+      type:
+        scalar: string
+    - name: port
+      type:
+        namedType: io.k8s.apimachinery.pkg.util.intstr.IntOrString
+- name: io.k8s.api.core.v1.TaintEffect
+  scalar: string
+- name: io.k8s.api.core.v1.TerminationMessagePolicy
+  scalar: string
+- name: io.k8s.api.core.v1.Toleration
+  map:
+    fields:
+    - name: effect
+      type:
+        namedType: io.k8s.api.core.v1.TaintEffect
+    - name: key
+      type:
+        scalar: string
+    - name: operator
+      type:
+        namedType: io.k8s.api.core.v1.TolerationOperator
+    - name: tolerationSeconds
+      type:
+        scalar: numeric
+    - name: value
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.TolerationOperator
+  scalar: string
+- name: io.k8s.api.core.v1.TopologySpreadConstraint
+  map:
+    fields:
+    - name: labelSelector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+    - name: matchLabelKeys
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: maxSkew
+      type:
+        scalar: numeric
+    - name: minDomains
+      type:
+        scalar: numeric
+    - name: nodeAffinityPolicy
+      type:
+        namedType: io.k8s.api.core.v1.NodeInclusionPolicy
+    - name: nodeTaintsPolicy
+      type:
+        namedType: io.k8s.api.core.v1.NodeInclusionPolicy
+    - name: topologyKey
+      type:
+        scalar: string
+    - name: whenUnsatisfiable
+      type:
+        namedType: io.k8s.api.core.v1.UnsatisfiableConstraintAction
+- name: io.k8s.api.core.v1.TypedLocalObjectReference
+  map:
+    fields:
+    - name: apiGroup
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: name
+      type:
+        scalar: string
+    elementRelationship: atomic
+- name: io.k8s.api.core.v1.TypedObjectReference
+  map:
+    fields:
+    - name: apiGroup
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: name
+      type:
+        scalar: string
+    - name: namespace
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.URIScheme
+  scalar: string
+- name: io.k8s.api.core.v1.UnsatisfiableConstraintAction
+  scalar: string
+- name: io.k8s.api.core.v1.Volume
+  map:
+    fields:
+    - name: awsElasticBlockStore
+      type:
+        namedType: io.k8s.api.core.v1.AWSElasticBlockStoreVolumeSource
+    - name: azureDisk
+      type:
+        namedType: io.k8s.api.core.v1.AzureDiskVolumeSource
+    - name: azureFile
+      type:
+        namedType: io.k8s.api.core.v1.AzureFileVolumeSource
+    - name: cephfs
+      type:
+        namedType: io.k8s.api.core.v1.CephFSVolumeSource
+    - name: cinder
+      type:
+        namedType: io.k8s.api.core.v1.CinderVolumeSource
+    - name: configMap
+      type:
+        namedType: io.k8s.api.core.v1.ConfigMapVolumeSource
+    - name: csi
+      type:
+        namedType: io.k8s.api.core.v1.CSIVolumeSource
+    - name: downwardAPI
+      type:
+        namedType: io.k8s.api.core.v1.DownwardAPIVolumeSource
+    - name: emptyDir
+      type:
+        namedType: io.k8s.api.core.v1.EmptyDirVolumeSource
+    - name: ephemeral
+      type:
+        namedType: io.k8s.api.core.v1.EphemeralVolumeSource
+    - name: fc
+      type:
+        namedType: io.k8s.api.core.v1.FCVolumeSource
+    - name: flexVolume
+      type:
+        namedType: io.k8s.api.core.v1.FlexVolumeSource
+    - name: flocker
+      type:
+        namedType: io.k8s.api.core.v1.FlockerVolumeSource
+    - name: gcePersistentDisk
+      type:
+        namedType: io.k8s.api.core.v1.GCEPersistentDiskVolumeSource
+    - name: gitRepo
+      type:
+        namedType: io.k8s.api.core.v1.GitRepoVolumeSource
+    - name: glusterfs
+      type:
+        namedType: io.k8s.api.core.v1.GlusterfsVolumeSource
+    - name: hostPath
+      type:
+        namedType: io.k8s.api.core.v1.HostPathVolumeSource
+    - name: image
+      type:
+        namedType: io.k8s.api.core.v1.ImageVolumeSource
+    - name: iscsi
+      type:
+        namedType: io.k8s.api.core.v1.ISCSIVolumeSource
+    - name: name
+      type:
+        scalar: string
+    - name: nfs
+      type:
+        namedType: io.k8s.api.core.v1.NFSVolumeSource
+    - name: persistentVolumeClaim
+      type:
+        namedType: io.k8s.api.core.v1.PersistentVolumeClaimVolumeSource
+    - name: photonPersistentDisk
+      type:
+        namedType: io.k8s.api.core.v1.PhotonPersistentDiskVolumeSource
+    - name: portworxVolume
+      type:
+        namedType: io.k8s.api.core.v1.PortworxVolumeSource
+    - name: projected
+      type:
+        namedType: io.k8s.api.core.v1.ProjectedVolumeSource
+    - name: quobyte
+      type:
+        namedType: io.k8s.api.core.v1.QuobyteVolumeSource
+    - name: rbd
+      type:
+        namedType: io.k8s.api.core.v1.RBDVolumeSource
+    - name: scaleIO
+      type:
+        namedType: io.k8s.api.core.v1.ScaleIOVolumeSource
+    - name: secret
+      type:
+        namedType: io.k8s.api.core.v1.SecretVolumeSource
+    - name: storageos
+      type:
+        namedType: io.k8s.api.core.v1.StorageOSVolumeSource
+    - name: vsphereVolume
+      type:
+        namedType: io.k8s.api.core.v1.VsphereVirtualDiskVolumeSource
+- name: io.k8s.api.core.v1.VolumeDevice
+  map:
+    fields:
+    - name: devicePath
+      type:
+        scalar: string
+    - name: name
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.VolumeHealthCondition
+  map:
+    fields:
+    - name: message
+      type:
+        scalar: string
+    - name: reason
+      type:
+        scalar: string
+    - name: status
+      type:
+        namedType: io.k8s.api.core.v1.VolumeHealthStatusType
+- name: io.k8s.api.core.v1.VolumeHealthStatus
+  map:
+    fields:
+    - name: healthConditions
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.VolumeHealthCondition
+          elementRelationship: associative
+          keys:
+          - status
+          - reason
+    - name: lastTransitionTime
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+- name: io.k8s.api.core.v1.VolumeHealthStatusType
+  scalar: string
+- name: io.k8s.api.core.v1.VolumeMount
+  map:
+    fields:
+    - name: bindMountOptions
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: associative
+    - name: mountPath
+      type:
+        scalar: string
+    - name: mountPropagation
+      type:
+        namedType: io.k8s.api.core.v1.MountPropagationMode
+    - name: name
+      type:
+        scalar: string
+    - name: readOnly
+      type:
+        scalar: boolean
+    - name: recursiveReadOnly
+      type:
+        namedType: io.k8s.api.core.v1.RecursiveReadOnlyMode
+    - name: subPath
+      type:
+        scalar: string
+    - name: subPathExpr
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.VolumeProjection
+  map:
+    fields:
+    - name: clusterTrustBundle
+      type:
+        namedType: io.k8s.api.core.v1.ClusterTrustBundleProjection
+    - name: configMap
+      type:
+        namedType: io.k8s.api.core.v1.ConfigMapProjection
+    - name: downwardAPI
+      type:
+        namedType: io.k8s.api.core.v1.DownwardAPIProjection
+    - name: podCertificate
+      type:
+        namedType: io.k8s.api.core.v1.PodCertificateProjection
+    - name: secret
+      type:
+        namedType: io.k8s.api.core.v1.SecretProjection
+    - name: serviceAccountToken
+      type:
+        namedType: io.k8s.api.core.v1.ServiceAccountTokenProjection
+- name: io.k8s.api.core.v1.VolumeResourceRequirements
+  map:
+    fields:
+    - name: limits
+      type:
+        namedType: io.k8s.api.core.v1.ResourceList
+    - name: requests
+      type:
+        namedType: io.k8s.api.core.v1.ResourceList
+- name: io.k8s.api.core.v1.VsphereVirtualDiskVolumeSource
+  map:
+    fields:
+    - name: fsType
+      type:
+        scalar: string
+    - name: storagePolicyID
+      type:
+        scalar: string
+    - name: storagePolicyName
+      type:
+        scalar: string
+    - name: volumePath
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.WeightedPodAffinityTerm
+  map:
+    fields:
+    - name: podAffinityTerm
+      type:
+        namedType: io.k8s.api.core.v1.PodAffinityTerm
+    - name: weight
+      type:
+        scalar: numeric
+- name: io.k8s.api.core.v1.WindowsSecurityContextOptions
+  map:
+    fields:
+    - name: gmsaCredentialSpec
+      type:
+        scalar: string
+    - name: gmsaCredentialSpecName
+      type:
+        scalar: string
+    - name: hostProcess
+      type:
+        scalar: boolean
+    - name: runAsUserName
+      type:
+        scalar: string
+- name: io.k8s.apimachinery.pkg.api.resource.Quantity
+  scalar: untyped
+  list:
+    elementType:
+      namedType: __untyped_atomic_
+    elementRelationship: atomic
+  map:
+    elementType:
+      namedType: __untyped_deduced_
+    elementRelationship: separable
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.FieldsV1
+  map:
+    elementType:
+      scalar: untyped
+      list:
+        elementType:
+          namedType: __untyped_atomic_
+        elementRelationship: atomic
+      map:
+        elementType:
+          namedType: __untyped_deduced_
+        elementRelationship: separable
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+  map:
+    fields:
+    - name: matchExpressions
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorRequirement
+          elementRelationship: atomic
+    - name: matchLabels
+      type:
+        map:
+          elementType:
+            scalar: string
+    elementRelationship: atomic
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorOperator
+  scalar: string
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorRequirement
+  map:
+    fields:
+    - name: key
+      type:
+        scalar: string
+    - name: operator
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorOperator
+    - name: values
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.ManagedFieldsEntry
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: fieldsType
+      type:
+        scalar: string
+    - name: fieldsV1
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.FieldsV1
+    - name: manager
+      type:
+        scalar: string
+    - name: operation
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ManagedFieldsOperationType
+    - name: subresource
+      type:
+        scalar: string
+    - name: time
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.ManagedFieldsOperationType
+  scalar: string
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+  map:
+    fields:
+    - name: annotations
+      type:
+        map:
+          elementType:
+            scalar: string
+    - name: creationTimestamp
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+    - name: deletionGracePeriodSeconds
+      type:
+        scalar: numeric
+    - name: deletionTimestamp
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+    - name: finalizers
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: associative
+    - name: generateName
+      type:
+        scalar: string
+    - name: generation
+      type:
+        scalar: numeric
+    - name: labels
+      type:
+        map:
+          elementType:
+            scalar: string
+    - name: managedFields
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ManagedFieldsEntry
+          elementRelationship: atomic
+    - name: name
+      type:
+        scalar: string
+    - name: namespace
+      type:
+        scalar: string
+    - name: ownerReferences
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.apimachinery.pkg.apis.meta.v1.OwnerReference
+          elementRelationship: associative
+          keys:
+          - uid
+    - name: resourceVersion
+      type:
+        scalar: string
+    - name: selfLink
+      type:
+        scalar: string
+    - name: uid
+      type:
+        namedType: io.k8s.apimachinery.pkg.types.UID
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.OwnerReference
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: blockOwnerDeletion
+      type:
+        scalar: boolean
+    - name: controller
+      type:
+        scalar: boolean
+    - name: kind
+      type:
+        scalar: string
+    - name: name
+      type:
+        scalar: string
+    - name: uid
+      type:
+        namedType: io.k8s.apimachinery.pkg.types.UID
+    elementRelationship: atomic
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+  scalar: untyped
+- name: io.k8s.apimachinery.pkg.types.UID
+  scalar: string
+- name: io.k8s.apimachinery.pkg.util.intstr.IntOrString
+  scalar: untyped
+  list:
+    elementType:
+      namedType: __untyped_atomic_
+    elementRelationship: atomic
+  map:
+    elementType:
+      namedType: __untyped_deduced_
+    elementRelationship: separable
 - name: __untyped_atomic_
   scalar: untyped
   list:
