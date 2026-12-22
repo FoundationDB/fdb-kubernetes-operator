@@ -475,10 +475,8 @@ var _ = Describe("Operator", Label("e2e", "pr"), func() {
 				ctx,
 				fixtures.GetOperatorSelector(fdbCluster.GetCachedCluster().GetNamespace()),
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces:     []string{fdbCluster.GetCachedCluster().GetNamespace()},
-						LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
-					},
+					Namespaces:     []string{fdbCluster.GetCachedCluster().GetNamespace()},
+					LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
 				},
 			)
 		})
@@ -823,10 +821,8 @@ var _ = Describe("Operator", Label("e2e", "pr"), func() {
 					ctx,
 					fixtures.PodSelector(partitionedPod),
 					chaosmesh.PodSelectorSpec{
-						GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-							Namespaces:     []string{partitionedPod.Namespace},
-							LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
-						},
+						Namespaces:     []string{partitionedPod.Namespace},
+						LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
 					},
 				)
 
@@ -878,10 +874,8 @@ var _ = Describe("Operator", Label("e2e", "pr"), func() {
 							ctx,
 							fixtures.PodSelector(&pod),
 							chaosmesh.PodSelectorSpec{
-								GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-									Namespaces:     []string{pod.Namespace},
-									LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
-								},
+								Namespaces:     []string{pod.Namespace},
+								LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
 							},
 						))
 
@@ -1857,10 +1851,8 @@ var _ = Describe("Operator", Label("e2e", "pr"), func() {
 				ctx,
 				fixtures.PodSelector(pod),
 				chaosmesh.PodSelectorSpec{
-					GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-						Namespaces:     []string{pod.Namespace},
-						LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
-					},
+					Namespaces:     []string{pod.Namespace},
+					LabelSelectors: fdbCluster.GetCachedCluster().GetMatchLabels(),
 				},
 			)
 

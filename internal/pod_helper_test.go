@@ -51,10 +51,8 @@ var _ = Describe("pod_helper", func() {
 		),
 		Entry("pod has IP family annotation for IPv4",
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						fdbv1beta2.IPFamilyAnnotation: "4",
-					},
+				Annotations: map[string]string{
+					fdbv1beta2.IPFamilyAnnotation: "4",
 				},
 			},
 			fdbv1beta2.PodIPFamilyIPv4,
@@ -62,10 +60,8 @@ var _ = Describe("pod_helper", func() {
 		),
 		Entry("pod has IP family annotation for IPv6",
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						fdbv1beta2.IPFamilyAnnotation: "6",
-					},
+				Annotations: map[string]string{
+					fdbv1beta2.IPFamilyAnnotation: "6",
 				},
 			},
 			fdbv1beta2.PodIPFamilyIPv6,
@@ -73,10 +69,8 @@ var _ = Describe("pod_helper", func() {
 		),
 		Entry("pod has IP family annotation with invalid value",
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						fdbv1beta2.IPFamilyAnnotation: "1337",
-					},
+				Annotations: map[string]string{
+					fdbv1beta2.IPFamilyAnnotation: "1337",
 				},
 			},
 			fdbv1beta2.PodIPFamilyUnset,
@@ -91,10 +85,8 @@ var _ = Describe("pod_helper", func() {
 		),
 		Entry("pod has no IP family annotation and uses IP family IPv4 with split image",
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-					},
+				Annotations: map[string]string{
+					fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
 				},
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{
@@ -113,10 +105,8 @@ var _ = Describe("pod_helper", func() {
 		),
 		Entry("pod has no IP family annotation and uses IP family IPv6 with split image",
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-					},
+				Annotations: map[string]string{
+					fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
 				},
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{
@@ -135,10 +125,8 @@ var _ = Describe("pod_helper", func() {
 		),
 		Entry("pod has no IP family annotation and uses unsupported IP family with split image",
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-					},
+				Annotations: map[string]string{
+					fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
 				},
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{
@@ -158,13 +146,11 @@ var _ = Describe("pod_helper", func() {
 
 		Entry("pod has no IP family annotation and uses IP family IPv4 with unified image",
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						fdbv1beta2.ImageTypeAnnotation: string(
-							fdbv1beta2.ImageTypeUnified,
-						),
-						monitorapi.CurrentConfigurationAnnotation: "{\"arguments\": [{\"type\": \"IPList\", \"ipFamily\": 4}]}",
-					},
+				Annotations: map[string]string{
+					fdbv1beta2.ImageTypeAnnotation: string(
+						fdbv1beta2.ImageTypeUnified,
+					),
+					monitorapi.CurrentConfigurationAnnotation: "{\"arguments\": [{\"type\": \"IPList\", \"ipFamily\": 4}]}",
 				},
 			},
 			fdbv1beta2.PodIPFamilyIPv4,
@@ -172,13 +158,11 @@ var _ = Describe("pod_helper", func() {
 		),
 		Entry("pod has no IP family annotation and uses IP family IPv6 with unified image",
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						fdbv1beta2.ImageTypeAnnotation: string(
-							fdbv1beta2.ImageTypeUnified,
-						),
-						monitorapi.CurrentConfigurationAnnotation: "{\"arguments\": [{\"type\": \"IPList\", \"ipFamily\": 6}]}",
-					},
+				Annotations: map[string]string{
+					fdbv1beta2.ImageTypeAnnotation: string(
+						fdbv1beta2.ImageTypeUnified,
+					),
+					monitorapi.CurrentConfigurationAnnotation: "{\"arguments\": [{\"type\": \"IPList\", \"ipFamily\": 6}]}",
 				},
 			},
 			fdbv1beta2.PodIPFamilyIPv6,
@@ -186,13 +170,11 @@ var _ = Describe("pod_helper", func() {
 		),
 		Entry("pod has no IP family annotation and uses unsupported IP family with unified image",
 			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						fdbv1beta2.ImageTypeAnnotation: string(
-							fdbv1beta2.ImageTypeUnified,
-						),
-						monitorapi.CurrentConfigurationAnnotation: "{\"arguments\": [{\"type\": \"IPList\", \"ipFamily\": 1337}]}",
-					},
+				Annotations: map[string]string{
+					fdbv1beta2.ImageTypeAnnotation: string(
+						fdbv1beta2.ImageTypeUnified,
+					),
+					monitorapi.CurrentConfigurationAnnotation: "{\"arguments\": [{\"type\": \"IPList\", \"ipFamily\": 1337}]}",
 				},
 			},
 			nil,
@@ -733,14 +715,12 @@ var _ = Describe("pod_helper", func() {
 		Entry("Metadata matches with Pod metadata",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -763,14 +743,12 @@ var _ = Describe("pod_helper", func() {
 		Entry("Metadata last spec is not matching",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -793,15 +771,13 @@ var _ = Describe("pod_helper", func() {
 		Entry("Metadata Annotation is not matching",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							"special":                      "43",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						"special":                      "43",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -826,14 +802,12 @@ var _ = Describe("pod_helper", func() {
 		Entry("Missing annotation on metadata",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -858,15 +832,13 @@ var _ = Describe("pod_helper", func() {
 		Entry("Ignore additional annotation",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							"controller/X":                 "wrong",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						"controller/X":                 "wrong",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -890,12 +862,10 @@ var _ = Describe("pod_helper", func() {
 		Entry("Annotation has wrong value",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							"controller/X":                 "true",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						"controller/X":                 "true",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -919,17 +889,15 @@ var _ = Describe("pod_helper", func() {
 		Entry("Ignore additional label",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
-						Labels: map[string]string{
-							"test": "test",
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
+					},
+					Labels: map[string]string{
+						"test": "test",
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -955,17 +923,15 @@ var _ = Describe("pod_helper", func() {
 		Entry("Label has wrong value",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-							fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
-								fdbv1beta2.PodIPFamilyUnset,
-							),
-						},
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: "storage",
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
+						fdbv1beta2.IPFamilyAnnotation: strconv.Itoa(
+							fdbv1beta2.PodIPFamilyUnset,
+						),
+					},
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: "storage",
 					},
 				},
 				metadata: metav1.ObjectMeta{
@@ -994,11 +960,9 @@ var _ = Describe("pod_helper", func() {
 		Entry("Metadata for a Pod running on a node",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
 					},
 					Spec: corev1.PodSpec{
 						NodeName: "testing-node",
@@ -1025,11 +989,9 @@ var _ = Describe("pod_helper", func() {
 		Entry("Metadata for image type is not matching",
 			testCase{
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							fdbv1beta2.LastSpecKey:         "1",
-							fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
-						},
+					Annotations: map[string]string{
+						fdbv1beta2.LastSpecKey:         "1",
+						fdbv1beta2.ImageTypeAnnotation: string(fdbv1beta2.ImageTypeSplit),
 					},
 					Spec: corev1.PodSpec{
 						NodeName: "testing-node",

@@ -26,7 +26,6 @@ import (
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/cli-runtime/pkg/genericiooptions"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -90,10 +89,8 @@ var _ = Describe("[plugin] version command", func() {
 				testCase{
 					expected: "0.27.0",
 					deployment: &appsv1.Deployment{
-						ObjectMeta: metav1.ObjectMeta{
-							Namespace: "default",
-							Name:      operatorName,
-						},
+						Namespace: "default",
+						Name:      operatorName,
 						Spec: appsv1.DeploymentSpec{
 							Template: corev1.PodTemplateSpec{
 								Spec: corev1.PodSpec{
@@ -114,10 +111,8 @@ var _ = Describe("[plugin] version command", func() {
 				testCase{
 					expected: "0.27.0",
 					deployment: &appsv1.Deployment{
-						ObjectMeta: metav1.ObjectMeta{
-							Namespace: "default",
-							Name:      operatorName,
-						},
+						Namespace: "default",
+						Name:      operatorName,
 						Spec: appsv1.DeploymentSpec{
 							Template: corev1.PodTemplateSpec{
 								Spec: corev1.PodSpec{
@@ -146,10 +141,8 @@ var _ = Describe("[plugin] version command", func() {
 				testCase{
 					expected: "",
 					deployment: &appsv1.Deployment{
-						ObjectMeta: metav1.ObjectMeta{
-							Namespace: "default",
-							Name:      operatorName,
-						},
+						Namespace: "default",
+						Name:      operatorName,
 						Spec: appsv1.DeploymentSpec{
 							Template: corev1.PodTemplateSpec{
 								Spec: corev1.PodSpec{

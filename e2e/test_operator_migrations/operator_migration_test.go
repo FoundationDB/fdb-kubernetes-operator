@@ -37,7 +37,6 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 )
 
@@ -114,10 +113,8 @@ var _ = Describe("Operator Migrations", Label("e2e", "pr"), func() {
 			// Create Quota to limit the additional Pods that can be created to 5, the actual value here is 7, because we run
 			// 2 Operator Pods.
 			quota = &corev1.ResourceQuota{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "testing-quota",
-					Namespace: fdbCluster.Namespace(),
-				},
+				Name:      "testing-quota",
+				Namespace: fdbCluster.Namespace(),
 				Spec: corev1.ResourceQuotaSpec{
 					Hard: corev1.ResourceList{
 						"count/pods": resource.MustParse(strconv.Itoa(processCounts.Total() + 7)),

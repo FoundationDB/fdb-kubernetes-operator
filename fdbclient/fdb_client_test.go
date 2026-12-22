@@ -26,7 +26,6 @@ import (
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/fdbadminclient"
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -53,9 +52,7 @@ var _ = Describe("fdb_client_test", Label("manual"), func() {
 			connectionString, err := os.ReadFile(clusterFilePath)
 			Expect(err).NotTo(HaveOccurred())
 			adminClient, err = NewCliAdminClient(&fdbv1beta2.FoundationDBCluster{
-				ObjectMeta: metav1.ObjectMeta{
-					UID: "uuid",
-				},
+				UID: "uuid",
 				Spec: fdbv1beta2.FoundationDBClusterSpec{
 					AutomationOptions: fdbv1beta2.FoundationDBClusterAutomationOptions{
 						DatabaseInteractionMode: ptr.To(fdbv1beta2.DatabaseInteractionModeMgmtAPI),

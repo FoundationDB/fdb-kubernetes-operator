@@ -206,10 +206,8 @@ var _ = Describe("Operator HA tests", Label("e2e", "pr"), func() {
 
 			// Create Quota to limit the PVCs that can be created to 0. This will mean no new PVCs can be created.
 			quota = &corev1.ResourceQuota{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "testing-quota",
-					Namespace: satellite.Namespace(),
-				},
+				Name:      "testing-quota",
+				Namespace: satellite.Namespace(),
 				Spec: corev1.ResourceQuotaSpec{
 					Hard: corev1.ResourceList{
 						corev1.ResourcePersistentVolumeClaims: resource.MustParse(strconv.Itoa(0)),
@@ -266,10 +264,8 @@ var _ = Describe("Operator HA tests", Label("e2e", "pr"), func() {
 			Expect(
 				factory.GetControllerRuntimeClient().
 					Update(ctx, &corev1.ResourceQuota{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      "testing-quota",
-							Namespace: satellite.Namespace(),
-						},
+						Name:      "testing-quota",
+						Namespace: satellite.Namespace(),
 						Spec: corev1.ResourceQuotaSpec{
 							Hard: corev1.ResourceList{
 								corev1.ResourcePersistentVolumeClaims: resource.MustParse(
@@ -359,10 +355,8 @@ var _ = Describe("Operator HA tests", Label("e2e", "pr"), func() {
 				experiment = factory.InjectNetworkLatency(ctx,
 					fixtures.PodSelector(&replacedPod),
 					chaosmesh.PodSelectorSpec{
-						GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-							Namespaces:     []string{remote.Namespace()},
-							LabelSelectors: remote.GetCachedCluster().GetMatchLabels(),
-						},
+						Namespaces:     []string{remote.Namespace()},
+						LabelSelectors: remote.GetCachedCluster().GetMatchLabels(),
 					}, chaosmesh.Both,
 					&chaosmesh.DelaySpec{
 						Latency:     "250ms",
@@ -474,26 +468,22 @@ var _ = Describe("Operator HA tests", Label("e2e", "pr"), func() {
 				log.Println("Inject latency chaos")
 				experiment = factory.InjectNetworkLatency(ctx,
 					chaosmesh.PodSelectorSpec{
-						GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-							Namespaces: []string{fdbCluster.GetRemote().Namespace()},
-							LabelSelectors: fdbCluster.GetRemote().
-								GetCachedCluster().
-								GetMatchLabels(),
-						},
+						Namespaces: []string{fdbCluster.GetRemote().Namespace()},
+						LabelSelectors: fdbCluster.GetRemote().
+							GetCachedCluster().
+							GetMatchLabels(),
 					},
 					chaosmesh.PodSelectorSpec{
-						GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-							Namespaces: []string{
-								fdbCluster.GetPrimary().Namespace(),
-								fdbCluster.GetPrimarySatellite().Namespace(),
-								fdbCluster.GetRemote().Namespace(),
-								fdbCluster.GetRemoteSatellite().Namespace(),
-							},
-							ExpressionSelectors: []metav1.LabelSelectorRequirement{
-								{
-									Key:      fdbv1beta2.FDBClusterLabel,
-									Operator: metav1.LabelSelectorOpExists,
-								},
+						Namespaces: []string{
+							fdbCluster.GetPrimary().Namespace(),
+							fdbCluster.GetPrimarySatellite().Namespace(),
+							fdbCluster.GetRemote().Namespace(),
+							fdbCluster.GetRemoteSatellite().Namespace(),
+						},
+						ExpressionSelectors: []metav1.LabelSelectorRequirement{
+							{
+								Key:      fdbv1beta2.FDBClusterLabel,
+								Operator: metav1.LabelSelectorOpExists,
 							},
 						},
 					}, chaosmesh.Both,

@@ -1,6 +1,6 @@
 module github.com/FoundationDB/fdb-kubernetes-operator/v2
 
-go 1.26.7
+go 1.27.0
 
 require (
 	// Binding version for 7.1.67
@@ -14,12 +14,16 @@ require (
 	github.com/hashicorp/go-retryablehttp v0.7.8
 	github.com/onsi/ginkgo/v2 v2.38.0
 	github.com/onsi/gomega v1.45.1
+	github.com/pkg/errors v0.9.1
 	github.com/prometheus/client_golang v1.25.0
+	github.com/prometheus/client_model v0.6.3
 	github.com/prometheus/common v0.74.0
+	github.com/robfig/cron/v3 v3.0.1
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.10
 	github.com/spf13/viper v1.21.0
 	golang.org/x/sync v0.25.0
+	golang.org/x/term v0.49.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	k8s.io/api v0.37.4
 	k8s.io/apimachinery v0.37.4
@@ -29,15 +33,8 @@ require (
 	k8s.io/kubectl v0.37.4
 	k8s.io/utils v0.0.0-20260626114624-be93311217bd
 	sigs.k8s.io/controller-runtime v0.25.3
-	sigs.k8s.io/yaml v1.6.0
-)
-
-require (
-	github.com/pkg/errors v0.9.1
-	github.com/prometheus/client_model v0.6.3
-	github.com/robfig/cron/v3 v3.0.1
-	golang.org/x/term v0.49.0
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2
+	sigs.k8s.io/yaml v1.6.0
 )
 
 require (

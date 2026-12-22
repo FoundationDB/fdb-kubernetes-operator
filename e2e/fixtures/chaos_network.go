@@ -26,7 +26,6 @@ import (
 
 	chaosmesh "github.com/FoundationDB/fdb-kubernetes-operator/v2/e2e/chaos-mesh/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // ensurePodPhaseSelectorIsSet this method takes a PodSelectorSpec and add the PodPhaseSelector if missing. If the
@@ -55,11 +54,9 @@ func (factory *Factory) InjectNetworkLoss(
 
 	return factory.CreateExperiment(ctx,
 		&chaosmesh.NetworkChaos{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      factory.RandStringRunes(32),
-				Namespace: factory.GetChaosNamespace(),
-				Labels:    factory.GetDefaultLabels(),
-			},
+			Name:      factory.RandStringRunes(32),
+			Namespace: factory.GetChaosNamespace(),
+			Labels:    factory.GetDefaultLabels(),
 			Spec: chaosmesh.NetworkChaosSpec{
 				Action:   chaosmesh.LossAction,
 				Duration: new(ChaosDurationForever),
@@ -108,9 +105,7 @@ func (factory *Factory) InjectPartition(
 
 	// Ensure we only select running Pods
 	target := chaosmesh.PodSelectorSpec{
-		GenericSelectorSpec: chaosmesh.GenericSelectorSpec{
-			Namespaces: namespaces,
-		},
+		Namespaces: namespaces,
 	}
 
 	return factory.InjectPartitionBetween(ctx, selector, target)
@@ -161,11 +156,9 @@ func (factory *Factory) injectPartitionBetween(
 
 	return factory.CreateExperiment(ctx,
 		&chaosmesh.NetworkChaos{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      factory.RandStringRunes(32),
-				Namespace: factory.GetChaosNamespace(),
-				Labels:    factory.GetDefaultLabels(),
-			},
+			Name:      factory.RandStringRunes(32),
+			Namespace: factory.GetChaosNamespace(),
+			Labels:    factory.GetDefaultLabels(),
 			Spec: chaosmesh.NetworkChaosSpec{
 				Action:   chaosmesh.PartitionAction,
 				Duration: new(ChaosDurationForever),
@@ -208,11 +201,9 @@ func (factory *Factory) InjectNetworkLatency(
 
 	return factory.CreateExperiment(ctx,
 		&chaosmesh.NetworkChaos{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      factory.RandStringRunes(32),
-				Namespace: factory.GetChaosNamespace(),
-				Labels:    factory.GetDefaultLabels(),
-			},
+			Name:      factory.RandStringRunes(32),
+			Namespace: factory.GetChaosNamespace(),
+			Labels:    factory.GetDefaultLabels(),
 			Spec: chaosmesh.NetworkChaosSpec{
 				Action:   chaosmesh.DelayAction,
 				Duration: new(ChaosDurationForever),
