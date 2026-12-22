@@ -72,6 +72,7 @@ type Options struct {
 	PrintVersion                       bool
 	EnableRestartIncompatibleProcesses bool
 	ServerSideApply                    bool
+	EnableRetiringPodLabel             bool
 	EnableRecoveryState                bool
 	CacheDatabaseStatus                bool
 	EnableNodeIndex                    bool
@@ -322,6 +323,12 @@ func (o *Options) BindFlags(fs *pflag.FlagSet) {
 		"This flag enables server side apply.",
 	)
 	fs.BoolVar(
+		&o.EnableRetiringPodLabel,
+		"enable-retiring-pod-label",
+		false,
+		"Set the pod-template-generation label to marked-for-removal on existing pods when generation labels are enabled.",
+	)
+	fs.BoolVar(
 		&o.EnableRecoveryState,
 		"enable-recovery-state",
 		true,
@@ -565,6 +572,7 @@ func StartManager(
 		clusterReconciler.Log = logr.WithName("controllers").WithName("FoundationDBCluster")
 		clusterReconciler.EnableRestartIncompatibleProcesses = operatorOpts.EnableRestartIncompatibleProcesses
 		clusterReconciler.ServerSideApply = operatorOpts.ServerSideApply
+		clusterReconciler.EnableRetiringPodLabel = operatorOpts.EnableRetiringPodLabel
 		clusterReconciler.EnableRecoveryState = operatorOpts.EnableRecoveryState
 		clusterReconciler.CacheDatabaseStatusForReconciliationDefault = operatorOpts.CacheDatabaseStatus
 		clusterReconciler.ReplaceOnSecurityContextChange = operatorOpts.ReplaceOnSecurityContextChange
