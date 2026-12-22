@@ -126,8 +126,13 @@ var _ = Describe("In-place container image reconciliation", func() {
 				pod.Status.ContainerStatuses = append(
 					pod.Status.ContainerStatuses,
 					corev1.ContainerStatus{
-						Name: c.Name, Image: "docker.io/" + c.Image, ContainerID: c.Name, Ready: true,
-						State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
+						Name:        c.Name,
+						Image:       "docker.io/" + c.Image,
+						ContainerID: c.Name,
+						Ready:       true,
+						State: corev1.ContainerState{
+							Running: &corev1.ContainerStateRunning{},
+						},
 					},
 				)
 			}
