@@ -122,7 +122,7 @@ func (c chooseRemovals) reconcile(
 				cluster,
 				processClassLocality,
 				desiredCount,
-				locality.ProcessSelectionConstraint{},
+				locality.ShrinkSelectionConstraint(cluster),
 			)
 			if err != nil {
 				return &requeue{curError: err, delayedRequeue: true}

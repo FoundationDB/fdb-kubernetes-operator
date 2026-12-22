@@ -34,7 +34,6 @@ import (
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/podmanager"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/fields"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
@@ -612,10 +611,8 @@ func (r *FoundationDBClusterReconciler) findFoundationDBClusterForNode(
 		logger.V(1).
 			Info("Processing findFoundationDBClusterForNode, found cluster that needs an update", "triggeringPod", item.Name, "clusterName", clusterName)
 		requests = append(requests, reconcile.Request{
-			NamespacedName: types.NamespacedName{
-				Name:      clusterName,
-				Namespace: item.GetNamespace(),
-			},
+			Name:      clusterName,
+			Namespace: item.GetNamespace(),
 		})
 	}
 
@@ -836,15 +833,11 @@ func (r *FoundationDBClusterReconciler) updateOrApply(
 		// support for server side apply which should be enough for the status use case. The controller runtime added
 		// support for typed ApplyConfiguration, we could transition this setup to make use of the typed ApplyConfiguration.
 		patch := &fdbv1beta2.FoundationDBCluster{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       cluster.Kind,
-				APIVersion: cluster.APIVersion,
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      cluster.Name,
-				Namespace: cluster.Namespace,
-			},
-			Status: cluster.Status,
+			Kind:       cluster.Kind,
+			APIVersion: cluster.APIVersion,
+			Name:       cluster.Name,
+			Namespace:  cluster.Namespace,
+			Status:     cluster.Status,
 		}
 
 		return applyResource(ctx, r, patch)

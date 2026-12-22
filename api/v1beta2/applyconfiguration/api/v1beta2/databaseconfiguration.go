@@ -21,6 +21,12 @@ type DatabaseConfigurationApplyConfiguration struct {
 	Regions []RegionApplyConfiguration `json:"regions,omitempty"`
 	// ExcludedServers defines the list  of excluded servers form the database.
 	ExcludedServers []ExcludedServersApplyConfiguration `json:"excluded_servers,omitempty"`
+	// RoleCounts defines how many processes the database should recruit for
+	// each role.
+	RoleCountsApplyConfiguration `json:""`
+	// VersionFlags defines internal flags for testing new features in the
+	// database.
+	VersionFlagsApplyConfiguration `json:""`
 	// StorageMigrationType defines the storage migration type.
 	StorageMigrationType *apiv1beta2.StorageMigrationType `json:"storage_migration_type,omitempty"`
 	// PerpetualStorageWiggle defines the wiggle speed. If set to 0 this feature is disabled.
@@ -87,6 +93,86 @@ func (b *DatabaseConfigurationApplyConfiguration) WithExcludedServers(values ...
 		}
 		b.ExcludedServers = append(b.ExcludedServers, *values[i])
 	}
+	return b
+}
+
+// WithStorage sets the Storage field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Storage field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithStorage(value int) *DatabaseConfigurationApplyConfiguration {
+	b.RoleCountsApplyConfiguration.Storage = &value
+	return b
+}
+
+// WithLogs sets the Logs field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Logs field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithLogs(value int) *DatabaseConfigurationApplyConfiguration {
+	b.RoleCountsApplyConfiguration.Logs = &value
+	return b
+}
+
+// WithProxies sets the Proxies field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Proxies field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithProxies(value int) *DatabaseConfigurationApplyConfiguration {
+	b.RoleCountsApplyConfiguration.Proxies = &value
+	return b
+}
+
+// WithCommitProxies sets the CommitProxies field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the CommitProxies field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithCommitProxies(value int) *DatabaseConfigurationApplyConfiguration {
+	b.RoleCountsApplyConfiguration.CommitProxies = &value
+	return b
+}
+
+// WithGrvProxies sets the GrvProxies field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the GrvProxies field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithGrvProxies(value int) *DatabaseConfigurationApplyConfiguration {
+	b.RoleCountsApplyConfiguration.GrvProxies = &value
+	return b
+}
+
+// WithResolvers sets the Resolvers field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Resolvers field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithResolvers(value int) *DatabaseConfigurationApplyConfiguration {
+	b.RoleCountsApplyConfiguration.Resolvers = &value
+	return b
+}
+
+// WithLogRouters sets the LogRouters field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the LogRouters field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithLogRouters(value int) *DatabaseConfigurationApplyConfiguration {
+	b.RoleCountsApplyConfiguration.LogRouters = &value
+	return b
+}
+
+// WithRemoteLogs sets the RemoteLogs field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the RemoteLogs field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithRemoteLogs(value int) *DatabaseConfigurationApplyConfiguration {
+	b.RoleCountsApplyConfiguration.RemoteLogs = &value
+	return b
+}
+
+// WithLogSpill sets the LogSpill field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the LogSpill field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithLogSpill(value int) *DatabaseConfigurationApplyConfiguration {
+	b.VersionFlagsApplyConfiguration.LogSpill = &value
+	return b
+}
+
+// WithLogVersion sets the LogVersion field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the LogVersion field is set to the value of the last call.
+func (b *DatabaseConfigurationApplyConfiguration) WithLogVersion(value int) *DatabaseConfigurationApplyConfiguration {
+	b.VersionFlagsApplyConfiguration.LogVersion = &value
 	return b
 }
 

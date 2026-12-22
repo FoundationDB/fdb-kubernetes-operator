@@ -3,8 +3,11 @@
 package v1beta2
 
 import (
+	apiv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
+	internal "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2/applyconfiguration/internal"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	types "k8s.io/apimachinery/pkg/types"
+	managedfields "k8s.io/apimachinery/pkg/util/managedfields"
 	v1 "k8s.io/client-go/applyconfigurations/meta/v1"
 )
 
@@ -13,7 +16,7 @@ import (
 //
 // FoundationDBCluster is the Schema for the foundationdbclusters API
 type FoundationDBClusterApplyConfiguration struct {
-	v1.TypeMetaApplyConfiguration    `json:",inline"`
+	v1.TypeMetaApplyConfiguration    `json:""`
 	*v1.ObjectMetaApplyConfiguration `json:"metadata,omitempty"`
 	Spec                             *FoundationDBClusterSpecApplyConfiguration   `json:"spec,omitempty"`
 	Status                           *FoundationDBClusterStatusApplyConfiguration `json:"status,omitempty"`
@@ -28,6 +31,47 @@ func FoundationDBCluster(name, namespace string) *FoundationDBClusterApplyConfig
 	b.WithKind("FoundationDBCluster")
 	b.WithAPIVersion("apps.foundationdb.org/v1beta2")
 	return b
+}
+
+// ExtractFoundationDBClusterFrom extracts the applied configuration owned by fieldManager from
+// foundationDBCluster for the specified subresource. Pass an empty string for subresource to extract
+// the main resource. Common subresources include "status", "scale", etc.
+// foundationDBCluster must be a unmodified FoundationDBCluster API object that was retrieved from the Kubernetes API.
+// ExtractFoundationDBClusterFrom provides a way to perform a extract/modify-in-place/apply workflow.
+// Note that an extracted apply configuration will contain fewer fields than what the fieldManager previously
+// applied if another fieldManager has updated or force applied any of the previously applied fields.
+func ExtractFoundationDBClusterFrom(foundationDBCluster *apiv1beta2.FoundationDBCluster, fieldManager string, subresource string) (*FoundationDBClusterApplyConfiguration, error) {
+	b := &FoundationDBClusterApplyConfiguration{}
+	err := managedfields.ExtractInto(foundationDBCluster, internal.Parser().Type("com.github.FoundationDB.fdb-kubernetes-operator.v2.api.v1beta2.FoundationDBCluster"), fieldManager, b, subresource)
+	if err != nil {
+		return nil, err
+	}
+	b.WithName(foundationDBCluster.Name)
+	b.WithNamespace(foundationDBCluster.Namespace)
+
+	b.WithKind("FoundationDBCluster")
+	b.WithAPIVersion("apps.foundationdb.org/v1beta2")
+	return b, nil
+}
+
+// ExtractFoundationDBCluster extracts the applied configuration owned by fieldManager from
+// foundationDBCluster. If no managedFields are found in foundationDBCluster for fieldManager, a
+// FoundationDBClusterApplyConfiguration is returned with only the Name, Namespace (if applicable),
+// APIVersion and Kind populated. It is possible that no managed fields were found for because other
+// field managers have taken ownership of all the fields previously owned by fieldManager, or because
+// the fieldManager never owned fields any fields.
+// foundationDBCluster must be a unmodified FoundationDBCluster API object that was retrieved from the Kubernetes API.
+// ExtractFoundationDBCluster provides a way to perform a extract/modify-in-place/apply workflow.
+// Note that an extracted apply configuration will contain fewer fields than what the fieldManager previously
+// applied if another fieldManager has updated or force applied any of the previously applied fields.
+func ExtractFoundationDBCluster(foundationDBCluster *apiv1beta2.FoundationDBCluster, fieldManager string) (*FoundationDBClusterApplyConfiguration, error) {
+	return ExtractFoundationDBClusterFrom(foundationDBCluster, fieldManager, "")
+}
+
+// ExtractFoundationDBClusterStatus extracts the applied configuration owned by fieldManager from
+// foundationDBCluster for the status subresource.
+func ExtractFoundationDBClusterStatus(foundationDBCluster *apiv1beta2.FoundationDBCluster, fieldManager string) (*FoundationDBClusterApplyConfiguration, error) {
+	return ExtractFoundationDBClusterFrom(foundationDBCluster, fieldManager, "status")
 }
 
 func (b FoundationDBClusterApplyConfiguration) IsApplyConfiguration() {}

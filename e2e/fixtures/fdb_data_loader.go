@@ -34,7 +34,6 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/serializer/yaml"
@@ -430,10 +429,8 @@ func (factory *Factory) CreateDataLoaderIfAbsentWithOptions(
 func (factory *Factory) DeleteDataLoader(ctx context.Context, cluster *FdbCluster) {
 	// Remove data loader Pods again, as the loading was done.
 	err := factory.controllerRuntimeClient.Delete(ctx, &batchv1.Job{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      dataLoaderName,
-			Namespace: cluster.Namespace(),
-		},
+		Name:      dataLoaderName,
+		Namespace: cluster.Namespace(),
 	})
 
 	if err != nil && !k8serrors.IsNotFound(err) {

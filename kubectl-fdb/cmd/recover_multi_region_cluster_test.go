@@ -28,7 +28,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilexec "k8s.io/client-go/util/exec"
 )
 
@@ -51,10 +50,8 @@ var _ = Describe("[plugin] running the recover multi-region cluster command", fu
 			dataDirTest{
 				input: "/var/fdb/data",
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
-						},
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
 					},
 				},
 				cluster: &fdbv1beta2.FoundationDBCluster{
@@ -69,10 +66,8 @@ var _ = Describe("[plugin] running the recover multi-region cluster command", fu
 			dataDirTest{
 				input: "/var/fdb/data/2",
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
-						},
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
 					},
 				},
 				cluster: &fdbv1beta2.FoundationDBCluster{
@@ -87,10 +82,8 @@ var _ = Describe("[plugin] running the recover multi-region cluster command", fu
 			dataDirTest{
 				input: "/var/fdb/data/2",
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
-						},
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
 					},
 				},
 				cluster: &fdbv1beta2.FoundationDBCluster{
@@ -106,10 +99,8 @@ var _ = Describe("[plugin] running the recover multi-region cluster command", fu
 			dataDirTest{
 				input: "/var/fdb/data/2",
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
-						},
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
 					},
 				},
 				cluster: &fdbv1beta2.FoundationDBCluster{
@@ -125,10 +116,8 @@ var _ = Describe("[plugin] running the recover multi-region cluster command", fu
 			dataDirTest{
 				input: "/var/fdb/data/2",
 				pod: &corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Labels: map[string]string{
-							fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
-						},
+					Labels: map[string]string{
+						fdbv1beta2.FDBProcessClassLabel: string(fdbv1beta2.ProcessClassStorage),
 					},
 				},
 				cluster: &fdbv1beta2.FoundationDBCluster{

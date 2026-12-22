@@ -487,7 +487,9 @@ var _ = Describe("exitThreeDataHallFallbackAllowed", func() {
 		Entry("no process group has a condition", nil, nil),
 		Entry("process groups only have conditions that don't require a replacement",
 			[]fdbv1beta2.ProcessGroupConditionType{
-				fdbv1beta2.IncorrectPodSpec, fdbv1beta2.NodeTaintDetected, fdbv1beta2.ReadyCondition,
+				fdbv1beta2.IncorrectPodSpec,
+				fdbv1beta2.NodeTaintDetected,
+				fdbv1beta2.ReadyCondition,
 			}, nil),
 		Entry(
 			"only conditions that require a replacement are reported",

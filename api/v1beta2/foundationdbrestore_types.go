@@ -145,7 +145,3 @@ func (restore *FoundationDBRestore) BackupURL() (string, error) {
 		restore.Spec.BlobStoreConfiguration.BucketName(),
 	)
 }
-
-func init() {
-	SchemeBuilder.Register(&FoundationDBRestore{}, &FoundationDBRestoreList{})
-}
