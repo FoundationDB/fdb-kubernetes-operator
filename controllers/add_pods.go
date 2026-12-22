@@ -66,6 +66,8 @@ func (a addPods) reconcile(
 
 	// The replacement can precede the retiring pod in status. Update all labels
 	// before creating any pods so spread constraints can count the survivors.
+	labelRetiringPods := r.EnableRetiringPodLabel &&
+		cluster.ShouldIncludePodTemplateGenerationLabel()
 	var missing []*fdbv1beta2.ProcessGroupStatus
 	blocked := make(map[fdbv1beta2.ProcessClass]bool)
 	var labelErr error
@@ -78,12 +80,12 @@ func (a addPods) reconcile(
 		if err != nil {
 			return &requeue{curError: err}
 		}
-		if r.EnableRetiringPodLabel && processGroup.IsMarkedForRemoval() &&
-			pod.Labels[fdbv1beta2.MarkedForRemovalLabel] != "true" {
+		if labelRetiringPods && processGroup.IsMarkedForRemoval() &&
+			pod.Labels[fdbv1beta2.PodTemplateGenerationLabel] != fdbv1beta2.PodTemplateGenerationRemovalValue {
 			if pod.Labels == nil {
 				pod.Labels = make(map[string]string)
 			}
-			pod.Labels[fdbv1beta2.MarkedForRemovalLabel] = "true"
+			pod.Labels[fdbv1beta2.PodTemplateGenerationLabel] = fdbv1beta2.PodTemplateGenerationRemovalValue
 			if err := r.PodLifecycleManager.UpdateMetadata(ctx, r, cluster, pod); err != nil {
 				// A failed update for one class must not prevent other classes from recovering.
 				logger.Error(err, "Could not label retiring pod", "pod", pod.Name,
@@ -122,10 +124,6 @@ func (a addPods) reconcile(
 				),
 			)
 			return &requeue{curError: err}
-		}
-
-		if r.EnableRetiringPodLabel && processGroup.IsMarkedForRemoval() {
-			pod.Labels[fdbv1beta2.MarkedForRemovalLabel] = "true"
 		}
 
 		serverPerPod, err := internal.GetServersPerPodForPod(pod, processGroup.ProcessClass)

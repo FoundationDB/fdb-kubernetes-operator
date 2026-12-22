@@ -478,10 +478,8 @@ scheduler derives its value from the incoming pod automatically.
 
 ### Rollout behavior
 
-The label is applied only when a pod is **created**; the operator never patches
-it onto a running pod. This is deliberate: rewriting the value in place on a
-surviving pod would make the scheduler treat the old and new generations as one
-during the update, which is exactly what this label prevents.
+The operator assigns the generation hash at pod creation. Surviving pods keep
+their original hash so the scheduler can distinguish generations during a rollout.
 
 As a consequence, enabling `includePodTemplateGenerationLabel` on an existing
 cluster does not label the current pods immediately. The label is populated
@@ -494,15 +492,15 @@ the label from the start, enable the setting when the cluster is first created.
 
 ### Pods marked for removal
 
-When a process group is marked for removal (for example during a replacement),
-any pod the operator creates for it is stamped with the fixed value
-`marked-for-removal` instead of a generation hash. This buckets the doomed pod
-away from every live generation, so it is never counted toward — and therefore
-cannot skew — the spread of the pods that will survive. The sentinel is applied
-only to pods created while the group is already being removed; pods that were
-created earlier keep whatever value they had (the operator never rewrites the
-label in place, per the rule above). Because `marked-for-removal` is not a
-16-character hash, it can never collide with a real generation value.
+When generation labels are enabled, the operator gives pods recreated during
+removal the value `marked-for-removal`. By default, existing pods keep their
+original labels. Start the operator with `--enable-retiring-pod-label` to set
+the same value on existing pods before creating replacements.
+
+Use `matchLabelKeys` to spread each generation independently. To count surviving
+pods across all generations, use the [replacement spread selector](replacements_and_deletions.md#spreading-replacement-pods-across-zones).
+Kubernetes does not allow the same key in both `matchLabelKeys` and
+`labelSelector` on a single constraint.
 
 ## Coordinators
 

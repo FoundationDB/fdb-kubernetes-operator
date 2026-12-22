@@ -30,17 +30,22 @@ Depending on the cluster size this can require a quota that is has double the ca
 
 ## Spreading replacement pods across zones
 
-When replacing a process group, the old pod can still be running when Kubernetes schedules its replacement.
-Start the operator with `--enable-retiring-pod-label` to label pods marked for removal before creating new pods, including when it recreates a draining pod.
-The flag defaults to false and applies to all clusters managed by the operator.
-Turning it off stops label updates and retries without removing labels already on retiring pods.
-To count only the pods that will remain, add this expression to the existing label selector of each relevant topology spread constraint.
-Keep the cluster and process class labels in `matchLabels`.
+A replacement requested through `processGroupsToRemove` can have the same pod template as the retiring pod.
+Kubernetes can then count both pods in the same generation even though only one will remain.
+
+Set `spec.labels.includePodTemplateGenerationLabel: true` and start the operator with `--enable-retiring-pod-label`.
+Before creating replacements, the operator sets the existing generation label to `marked-for-removal` on pods marked for removal.
+The flag defaults to false. Disabling it stops these updates and retries. It leaves existing labels in place.
+
+To spread surviving pods across all generations, add the following expression to the spread constraint's `labelSelector`.
+Keep the cluster and process class in `matchLabels` and omit the generation key from `matchLabelKeys` on this constraint.
+Pods without a generation label still count.
 
 ```yaml
 matchExpressions:
-  - key: foundationdb.org/marked-for-removal
-    operator: DoesNotExist
+  - key: foundationdb.org/pod-template-generation
+    operator: NotIn
+    values: [marked-for-removal]
 ```
 
 Changing the selector changes the pod template and can trigger a rolling update of existing pods.

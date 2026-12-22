@@ -89,9 +89,6 @@ const (
 	// FDBProcessGroupIDLabel represents the label that is used to represent a instance ID
 	FDBProcessGroupIDLabel = "foundationdb.org/fdb-process-group-id"
 
-	// MarkedForRemovalLabel lets topology spread selectors omit retiring pods.
-	MarkedForRemovalLabel = "foundationdb.org/marked-for-removal"
-
 	// FDBProcessClassLabel represents the label that is used to represent the process class
 	FDBProcessClassLabel = "foundationdb.org/fdb-process-class"
 

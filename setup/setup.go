@@ -326,7 +326,7 @@ func (o *Options) BindFlags(fs *pflag.FlagSet) {
 		&o.EnableRetiringPodLabel,
 		"enable-retiring-pod-label",
 		false,
-		"Label pods marked for removal before creating replacements so topology spread selectors can omit them.",
+		"Set the pod-template-generation label to marked-for-removal on existing pods when generation labels are enabled.",
 	)
 	fs.BoolVar(
 		&o.EnableRecoveryState,

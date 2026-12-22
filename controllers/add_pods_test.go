@@ -132,12 +132,25 @@ var _ = Describe("add_pods", func() {
 
 		When("a replacement comes before the retiring pod in status", func() {
 			var retiring *fdbv1beta2.ProcessGroupStatus
+			var hash string
 
 			BeforeEach(func() {
 				clusterReconciler.EnableRetiringPodLabel = true
 				DeferCleanup(func() { clusterReconciler.EnableRetiringPodLabel = false })
+				cluster.Spec.LabelConfig.IncludePodTemplateGenerationLabel = new(true)
+				hash, err = internal.GetPodGenerationHash(cluster, fdbv1beta2.ProcessClassStorage)
+				Expect(err).NotTo(HaveOccurred())
 				groups := cluster.Status.ProcessGroups
 				retiring = cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage)[0]
+				// The existing pod and its replacement have the same template.
+				pod := &corev1.Pod{}
+				key := client.ObjectKey{
+					Namespace: cluster.Namespace,
+					Name:      retiring.GetPodName(cluster),
+				}
+				Expect(k8sClient.Get(context.TODO(), key, pod)).To(Succeed())
+				pod.Labels[fdbv1beta2.PodTemplateGenerationLabel] = hash
+				Expect(k8sClient.Update(context.TODO(), pod)).To(Succeed())
 				retiring.MarkForRemoval()
 				cluster.Status.ProcessGroups = append(
 					[]*fdbv1beta2.ProcessGroupStatus{processGroupWithoutPod},
@@ -147,20 +160,13 @@ var _ = Describe("add_pods", func() {
 				clusterReconciler.Client = interceptor.NewClient(k8sClient, interceptor.Funcs{
 					Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
 						old := &corev1.Pod{}
+						Expect(c.Get(ctx, key, old)).To(Succeed())
+						Expect(old.Labels[fdbv1beta2.PodTemplateGenerationLabel]).To(Equal(
+							fdbv1beta2.PodTemplateGenerationRemovalValue,
+						))
 						Expect(
-							c.Get(
-								ctx,
-								client.ObjectKey{
-									Namespace: cluster.Namespace,
-									Name:      retiring.GetPodName(cluster),
-								},
-								old,
-							),
-						).To(Succeed())
-						Expect(
-							old.Labels,
-						).To(HaveKeyWithValue(fdbv1beta2.MarkedForRemovalLabel, "true"))
-						Expect(obj.GetLabels()).NotTo(HaveKey(fdbv1beta2.MarkedForRemovalLabel))
+							obj.GetLabels()[fdbv1beta2.PodTemplateGenerationLabel],
+						).To(Equal(hash))
 						return c.Create(ctx, obj, opts...)
 					},
 				})
@@ -183,17 +189,38 @@ var _ = Describe("add_pods", func() {
 					})
 				})
 
-				When("retiring pod labels are disabled", func() {
+				When("the operator flag is disabled", func() {
 					BeforeEach(func() {
 						clusterReconciler.EnableRetiringPodLabel = false
-						processGroupWithoutPod.MarkForRemoval()
 					})
 
-					It("recreates the draining pod without updating or adding labels", func() {
+					It(
+						"leaves the running pod in its generation and creates the replacement",
+						func() {
+							Expect(requeue).To(BeNil())
+							expectNewPodToHaveGenerationLabel(
+								newPods,
+								retiring.ProcessGroupID,
+								hash,
+							)
+							expectNewPodToHaveGenerationLabel(newPods, newProcessGroupID, hash)
+						},
+					)
+				})
+
+				When("the cluster disables generation labels", func() {
+					BeforeEach(func() {
+						cluster.Spec.LabelConfig.IncludePodTemplateGenerationLabel = nil
+					})
+
+					It("skips the update and creates the replacement without a label", func() {
 						Expect(requeue).To(BeNil())
-						expectNewPodToHaveBeenCreated(initialPods, newPods, cluster, newProcessGroupID)
-						Expect(newPods.Items).To(HaveEach(HaveField(
-							"Labels", Not(HaveKey(fdbv1beta2.MarkedForRemovalLabel)),
+						Expect(newPods.Items).To(ContainElement(And(
+							HaveField("Name", processGroupWithoutPod.GetPodName(cluster)),
+							HaveField(
+								"Labels",
+								Not(HaveKey(fdbv1beta2.PodTemplateGenerationLabel)),
+							),
 						)))
 					})
 				})
@@ -226,7 +253,10 @@ var _ = Describe("add_pods", func() {
 							HaveField("Name", other.GetPodName(cluster)),
 							HaveField(
 								"Labels",
-								HaveKeyWithValue(fdbv1beta2.MarkedForRemovalLabel, "true"),
+								HaveKeyWithValue(
+									fdbv1beta2.PodTemplateGenerationLabel,
+									fdbv1beta2.PodTemplateGenerationRemovalValue,
+								),
 							),
 						)))
 						Expect(newPods.Items).To(HaveLen(len(initialPods.Items) + 1))
@@ -244,8 +274,6 @@ var _ = Describe("add_pods", func() {
 
 		When("the process group is being removed", func() {
 			BeforeEach(func() {
-				clusterReconciler.EnableRetiringPodLabel = true
-				DeferCleanup(func() { clusterReconciler.EnableRetiringPodLabel = false })
 				processGroupWithoutPod.MarkForRemoval()
 			})
 
@@ -273,13 +301,6 @@ var _ = Describe("add_pods", func() {
 
 				It("should create an extra pod", func() {
 					expectNewPodToHaveBeenCreated(initialPods, newPods, cluster, newProcessGroupID)
-					for _, pod := range newPods.Items {
-						if pod.Name == processGroupWithoutPod.GetPodName(cluster) {
-							Expect(
-								pod.Labels,
-							).To(HaveKeyWithValue(fdbv1beta2.MarkedForRemovalLabel, "true"))
-						}
-					}
 				})
 			})
 		})

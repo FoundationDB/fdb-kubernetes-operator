@@ -31,9 +31,10 @@ type LabelConfigApplyConfiguration struct {
 	// each Pod at creation time with the "foundationdb.org/pod-template-generation"
 	// label, a class-scoped hash of the rendered PodSpec. The label is intended
 	// for use with topologySpreadConstraints.matchLabelKeys so that a rolling
-	// update spreads the new pod generation independently of the old one. It is
-	// applied only when a Pod is created, so enabling it on an existing cluster
-	// populates the label gradually as Pods are recreated. Defaults to false.
+	// update spreads the new pod generation independently of the old one.
+	// Surviving Pods keep their original labels. With --enable-retiring-pod-label,
+	// the operator sets this label to "marked-for-removal" on existing Pods
+	// marked for removal before creating replacements. Defaults to false.
 	IncludePodTemplateGenerationLabel *bool `json:"includePodTemplateGenerationLabel,omitempty"`
 }
 
