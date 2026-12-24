@@ -101,6 +101,7 @@ type Options struct {
 	LogFileMaxAge                   int
 	MaxNumberOfOldLogFiles          int
 	MinimumRecoveryTimeForExclusion float64
+	ValidateStorageLocalities       bool
 	MinimumRecoveryTimeForInclusion float64
 	HighRunLoopBusyThreshold        float64
 	LogFileMinAge                   time.Duration
@@ -353,6 +354,12 @@ func (o *Options) BindFlags(fs *pflag.FlagSet) {
 		600.0,
 		"Defines the minimum uptime of the cluster before inclusions are allowed. For clusters after 7.1 this will use the recovery state. This should reduce the risk of frequent recoveries because of inclusions.",
 	)
+	fs.BoolVar(
+		&o.ValidateStorageLocalities,
+		"validate-storage-localities",
+		false,
+		"Check that storage exclusions leave enough distinct fault domains in single-region clusters with local synchronization.",
+	)
 	fs.Float64Var(
 		&o.MinimumRecoveryTimeForExclusion,
 		"minimum-recovery-time-for-exclusion",
@@ -573,6 +580,7 @@ func StartManager(
 		clusterReconciler.MaintenanceListWaitDuration = operatorOpts.MaintenanceListWaitDuration
 		clusterReconciler.MinimumRecoveryTimeForInclusion = operatorOpts.MinimumRecoveryTimeForInclusion
 		clusterReconciler.MinimumRecoveryTimeForExclusion = operatorOpts.MinimumRecoveryTimeForExclusion
+		clusterReconciler.ValidateStorageLocalities = operatorOpts.ValidateStorageLocalities
 		clusterReconciler.ClusterLabelKeyForNodeTrigger = strings.Trim(
 			operatorOpts.ClusterLabelKeyForNodeTrigger,
 			"\"",

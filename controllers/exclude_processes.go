@@ -198,6 +198,16 @@ func (e excludeProcesses) reconcile(
 			continue
 		}
 
+		if r.ValidateStorageLocalities && processClass == fdbv1beta2.ProcessClassStorage {
+			ready := filterStorageExclusions(cluster, status, processesToExclude)
+			if len(ready) < len(processesToExclude) {
+				contextLogger.Info("Waiting for storage fault domains before exclusion",
+					"deferred", len(processesToExclude)-len(ready))
+				allProcessesExcluded = false
+				processesToExclude = ready
+			}
+		}
+
 		// If we are not able to exclude all processes at once print a log message.
 		if len(processesToExclude) > allowedExclusions {
 			allProcessesExcluded = false
@@ -364,6 +374,89 @@ func (e excludeProcesses) reconcile(
 	}
 
 	return nil
+}
+
+// filterStorageExclusions reserves a surviving group in each required fault domain.
+// The caller may take a shorter prefix when the count-based exclusion budget is smaller.
+func filterStorageExclusions(
+	cluster *fdbv1beta2.FoundationDBCluster,
+	status *fdbv1beta2.FoundationDBStatus,
+	candidates []excludeEntry,
+) []excludeEntry {
+	desired := cluster.DesiredDatabaseConfiguration()
+	observed := status.Cluster.DatabaseConfiguration
+	if cluster.GetSynchronizationMode() != fdbv1beta2.SynchronizationModeLocal ||
+		desired.UsableRegions > 1 || len(desired.Regions) > 1 ||
+		observed.UsableRegions > 1 || len(observed.Regions) > 1 {
+		return candidates
+	}
+
+	key := fdbv1beta2.FDBLocalityZoneIDKey
+	switch desired.RedundancyMode {
+	case fdbv1beta2.RedundancyModeDouble, fdbv1beta2.RedundancyModeTriple:
+	case fdbv1beta2.RedundancyModeThreeDataHall:
+		if cluster.Spec.DataHall != "" {
+			return candidates
+		}
+		key = fdbv1beta2.FDBLocalityDataHallKey
+	default:
+		return candidates
+	}
+
+	// Multiple storage processes in a pod share one exclusion and one fault domain.
+	domains := make(map[fdbv1beta2.ProcessGroupID]string)
+	for _, process := range status.Cluster.Processes {
+		if process.ProcessClass != fdbv1beta2.ProcessClassStorage ||
+			!cluster.ProcessSharesDC(process) {
+			continue
+		}
+		id := fdbv1beta2.ProcessGroupID(process.Locality[fdbv1beta2.FDBLocalityInstanceIDKey])
+		domain := process.Locality[key]
+		previous, seen := domains[id]
+		if process.Excluded || process.UnderMaintenance || (seen && previous != domain) {
+			domain = ""
+		}
+		domains[id] = domain
+	}
+
+	pending := make(map[fdbv1beta2.ProcessGroupID]bool)
+	for _, entry := range candidates {
+		pending[entry.processGroupID] = true
+	}
+	counts := make(map[string]int)
+	failed := make(map[fdbv1beta2.ProcessGroupID]bool)
+	for _, group := range cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage) {
+		id := group.ProcessGroupID
+		domain, reporting := domains[id]
+		missing := group.GetConditionTime(fdbv1beta2.MissingProcesses) != nil ||
+			group.GetConditionTime(fdbv1beta2.MissingPod) != nil
+		failed[id] = missing && !reporting
+		if missing || group.IsExcluded() || (group.IsMarkedForRemoval() && !pending[id]) {
+			delete(domains, id)
+			continue
+		}
+		if domain != "" {
+			counts[domain]++
+		}
+	}
+
+	ready := make([]excludeEntry, 0, len(candidates))
+	minimum := cluster.MinimumFaultDomains()
+	for _, entry := range candidates {
+		domain := domains[entry.processGroupID]
+		if !failed[entry.processGroupID] && (len(counts) < minimum ||
+			(len(counts) == minimum && counts[domain] == 1)) {
+			continue
+		}
+		if domain != "" {
+			counts[domain]--
+			if counts[domain] == 0 {
+				delete(counts, domain)
+			}
+		}
+		ready = append(ready, entry)
+	}
+	return ready
 }
 
 func getProcessesToExclude(
