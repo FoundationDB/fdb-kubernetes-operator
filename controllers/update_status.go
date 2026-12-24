@@ -107,7 +107,10 @@ func (c updateStatus) reconcile(
 
 	versionMap := map[string]int{}
 	for _, process := range databaseStatus.Cluster.Processes {
-		versionMap[process.Version]++
+		if process.Version != "" {
+			versionMap[process.Version]++
+		}
+
 		// Ignore all processes for the process map that are for a different data center
 		if !cluster.ProcessSharesDC(process) {
 			continue

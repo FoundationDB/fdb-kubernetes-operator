@@ -1552,10 +1552,12 @@ var _ = Describe("update_status", func() {
 
 	Describe("Reconcile", func() {
 		var cluster *fdbv1beta2.FoundationDBCluster
+		var databaseStatus *fdbv1beta2.FoundationDBStatus
 		var err error
 		var requeue *requeue
 
 		BeforeEach(func() {
+			databaseStatus = nil
 			cluster = internal.CreateDefaultCluster()
 			Expect(k8sClient.Create(context.TODO(), cluster)).To(Succeed())
 
@@ -1576,7 +1578,7 @@ var _ = Describe("update_status", func() {
 				context.TODO(),
 				clusterReconciler,
 				cluster,
-				nil,
+				databaseStatus,
 				globalControllerLogger,
 			)
 			if requeue != nil {
@@ -1588,6 +1590,30 @@ var _ = Describe("update_status", func() {
 
 		It("should mark the cluster as reconciled", func() {
 			Expect(cluster.Status.Generations.Reconciled).To(Equal(cluster.Generation))
+		})
+
+		When("no process reports a version", func() {
+			BeforeEach(func() {
+				databaseStatus, err = clusterReconciler.getStatusFromClusterOrDummyStatus(
+					logger,
+					cluster,
+				)
+				Expect(err).NotTo(HaveOccurred())
+				for id, process := range databaseStatus.Cluster.Processes {
+					process.Version = ""
+					databaseStatus.Cluster.Processes[id] = process
+				}
+			})
+
+			It("should keep the running version and mark the processes as missing", func() {
+				Expect(cluster.Status.RunningVersion).To(Equal(cluster.Spec.Version))
+				missing := fdbv1beta2.FilterByCondition(
+					cluster.Status.ProcessGroups,
+					fdbv1beta2.MissingProcesses,
+					false,
+				)
+				Expect(missing).To(HaveLen(len(cluster.Status.ProcessGroups)))
+			})
 		})
 
 		It("should set the fault domain and machine for all process groups", func() {
