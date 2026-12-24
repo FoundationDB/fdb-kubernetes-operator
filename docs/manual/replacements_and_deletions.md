@@ -28,6 +28,20 @@ The following changes can only be rolled out through replacement:
 The number of inflight replacements can be configured by setting `maxConcurrentReplacements`, per default the operator will replace all misconfigured process groups.
 Depending on the cluster size this can require a quota that is has double the capacity of the actual required resources.
 
+## Storage locality checks
+
+Set `--validate-storage-localities` on the operator to check fault domains before excluding storage groups during replacements and shrinks.
+The flag defaults to false and applies to single-region clusters with local synchronization.
+For `double` and `triple`, at least two or three distinct FoundationDB `zoneid` values must remain, respectively.
+For `three_data_hall` without a fixed `spec.dataHall`, three distinct `data_hall` values must remain.
+Other redundancy modes use the existing exclusion checks.
+
+The operator can exclude part of a batch and retry the rest.
+A group marked missing and absent from FoundationDB status can still be cleaned up subject to the existing exclusion checks.
+If the operator logs `Waiting for storage fault domains before exclusion`, check the surviving storage processes' localities in FoundationDB status and the placement of replacement pods.
+If all replacements land in one zone, provide capacity in another zone and correct the scheduling constraints.
+The check does not move existing pods or guarantee enough disk space for data movement.
+
 ## Using The Maintenance Mode
 
 The FoundationDB Kubernetes operator supports to make use of the [maintenance mode](https://github.com/apple/foundationdb/wiki/Maintenance-mode) in FoundationDB.

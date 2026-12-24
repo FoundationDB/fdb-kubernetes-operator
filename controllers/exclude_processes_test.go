@@ -1667,6 +1667,119 @@ var _ = Describe("exclude_processes", func() {
 			0),
 	)
 
+	When("checking storage fault domains", func() {
+		var status *fdbv1beta2.FoundationDBStatus
+		var candidates []excludeEntry
+
+		BeforeEach(func() {
+			cluster = internal.CreateDefaultCluster()
+			cluster.Status.Configured = true
+			cluster.Spec.DatabaseConfiguration.RedundancyMode = fdbv1beta2.RedundancyModeDouble
+			status = &fdbv1beta2.FoundationDBStatus{}
+			status.Cluster.Processes = make(
+				map[fdbv1beta2.ProcessGroupID]fdbv1beta2.FoundationDBStatusProcessInfo,
+			)
+			candidates = nil
+			for idx, zone := range []string{"a", "a", "b", "c"} {
+				id := fdbv1beta2.ProcessGroupID(fmt.Sprintf("storage-%d", idx))
+				group := &fdbv1beta2.ProcessGroupStatus{
+					ProcessGroupID: id,
+					ProcessClass:   fdbv1beta2.ProcessClassStorage,
+				}
+				if idx >= 2 {
+					group.MarkForRemoval()
+					candidates = append(candidates, excludeEntry{processGroupID: id})
+				}
+				cluster.Status.ProcessGroups = append(cluster.Status.ProcessGroups, group)
+				status.Cluster.Processes[id] = fdbv1beta2.FoundationDBStatusProcessInfo{
+					ProcessClass: fdbv1beta2.ProcessClassStorage,
+					Locality: map[string]string{
+						fdbv1beta2.FDBLocalityInstanceIDKey: string(id),
+						fdbv1beta2.FDBLocalityZoneIDKey:     zone,
+						fdbv1beta2.FDBLocalityDataHallKey:   zone,
+					},
+				}
+			}
+		})
+
+		It("keeps the last two zones across a batch and resumes when a replacement moves", func() {
+			Expect(filterStorageExclusions(cluster, status, candidates)).To(Equal(candidates[:1]))
+			status.Cluster.Processes["storage-1"].Locality[fdbv1beta2.FDBLocalityZoneIDKey] = "d"
+			Expect(filterStorageExclusions(cluster, status, candidates)).To(Equal(candidates))
+		})
+
+		It("does not count a group already being excluded", func() {
+			Expect(filterStorageExclusions(cluster, status, candidates[1:])).To(BeEmpty())
+		})
+
+		It("checks data halls even when every zone is distinct", func() {
+			cluster.Spec.DatabaseConfiguration.RedundancyMode = fdbv1beta2.RedundancyModeThreeDataHall
+			status.Cluster.Processes["storage-1"].Locality[fdbv1beta2.FDBLocalityZoneIDKey] = "d"
+			Expect(filterStorageExclusions(cluster, status, candidates)).To(BeEmpty())
+		})
+
+		It("allows cleanup of missing groups without losing another reporting zone", func() {
+			delete(status.Cluster.Processes, "storage-3")
+			cluster.Status.ProcessGroups[3].UpdateCondition(fdbv1beta2.MissingProcesses, true)
+			Expect(filterStorageExclusions(cluster, status, candidates)).To(Equal(candidates[1:]))
+		})
+
+		It("leaves global synchronization to the existing exclusion protocol", func() {
+			cluster.Spec.AutomationOptions.SynchronizationMode = new(
+				string(fdbv1beta2.SynchronizationModeGlobal),
+			)
+			Expect(filterStorageExclusions(cluster, status, candidates)).To(Equal(candidates))
+		})
+	})
+
+	It("defers a live storage exclusion until another zone reports", func() {
+		cluster = internal.CreateDefaultCluster()
+		Expect(k8sClient.Create(context.Background(), cluster)).To(Succeed())
+		_, err := reconcileCluster(cluster)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = reloadCluster(cluster)
+		Expect(err).NotTo(HaveOccurred())
+		cluster.Spec.DatabaseConfiguration.RedundancyMode = fdbv1beta2.RedundancyModeDouble
+		clusterReconciler.ValidateStorageLocalities = true
+		client, err := mock.NewMockAdminClientUncast(cluster, k8sClient)
+		Expect(err).NotTo(HaveOccurred())
+		status, err := client.GetStatus()
+		Expect(err).NotTo(HaveOccurred())
+		storage := cluster.Status.ProcessGroupsByProcessClass(fdbv1beta2.ProcessClassStorage)
+		storage[0].MarkForRemoval()
+		setZone := func(group *fdbv1beta2.ProcessGroupStatus, zone string) {
+			for _, process := range status.Cluster.Processes {
+				if process.Locality[fdbv1beta2.FDBLocalityInstanceIDKey] == string(
+					group.ProcessGroupID,
+				) {
+					process.Locality[fdbv1beta2.FDBLocalityZoneIDKey] = zone
+				}
+			}
+		}
+		setZone(storage[0], "a")
+		for _, group := range storage[1:] {
+			setZone(group, "b")
+		}
+		reconcile := func() *requeue {
+			return excludeProcesses{}.reconcile(
+				context.Background(),
+				clusterReconciler,
+				cluster,
+				status,
+				GinkgoLogr,
+			)
+		}
+		req := reconcile()
+		Expect(req).NotTo(BeNil())
+		Expect(req.curError).NotTo(HaveOccurred())
+		Expect(req.delayedRequeue).To(BeTrue())
+		Expect(client.ExcludedAddresses).To(BeEmpty())
+
+		setZone(storage[1], "c")
+		Expect(reconcile()).To(BeNil())
+		Expect(client.ExcludedAddresses).To(HaveLen(1))
+	})
+
 	When("running the reconciler", func() {
 		var req *requeue
 		var initialConnectionString string
