@@ -600,6 +600,30 @@ protocol fdb00b071010000`,
 		})
 	})
 
+	When("locating release candidate binaries", func() {
+		const version = "7.3.69018-rc1"
+		var tmpDir string
+
+		BeforeEach(func() {
+			tmpDir = GinkgoT().TempDir()
+			GinkgoT().Setenv("FDB_BINARY_DIR", tmpDir)
+			Expect(os.Mkdir(path.Join(tmpDir, "7.3"), 0700)).To(Succeed())
+			Expect(os.WriteFile(path.Join(tmpDir, "7.3", fdbcliStr), nil, 0700)).To(Succeed())
+		})
+
+		It("supports the init container's major.minor layout", func() {
+			client := &cliAdminClient{}
+			Expect(client.VersionSupported(version)).To(BeTrue())
+		})
+
+		It("prefers the release candidate directory when both exist", func() {
+			dir := path.Join(tmpDir, version)
+			Expect(os.Mkdir(dir, 0700)).To(Succeed())
+			Expect(os.WriteFile(path.Join(dir, fdbcliStr), nil, 0700)).To(Succeed())
+			Expect(getBinaryPath(fdbcliStr, version)).To(Equal(path.Join(dir, fdbcliStr)))
+		})
+	})
+
 	When("validating if the version is supported", func() {
 		var mockRunner *mockCommandRunner
 		var supported bool

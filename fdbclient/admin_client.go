@@ -190,7 +190,15 @@ func (command cliCommand) isFdbCli() bool {
 // getBinaryPath generates the path to an FDB binary.
 func getBinaryPath(binaryName string, version string) string {
 	parsed, _ := fdbv1beta2.ParseFdbVersion(version)
-	return path.Join(os.Getenv("FDB_BINARY_DIR"), parsed.GetBinaryVersion(), binaryName)
+	root := os.Getenv("FDB_BINARY_DIR")
+	dir := path.Join(root, parsed.GetBinaryVersion())
+	if parsed.IsReleaseCandidate() {
+		// The monitor defaults to major.minor in init mode, even for release candidates
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			dir = path.Join(root, parsed.Compact())
+		}
+	}
+	return path.Join(dir, binaryName)
 }
 
 func (client *cliAdminClient) getArgsAndTimeout(
