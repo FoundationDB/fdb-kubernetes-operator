@@ -232,6 +232,10 @@ type FoundationDBStatusProcessRoleInfo struct {
 	// DataLag indicates whether this process is lagging in its writes.
 	DataLag FoundationDBStatusLagInfo `json:"data_lag,omitempty"`
 
+	// DurableVersion is the version up to which a storage server has made the data durable. It is 0 for all other roles
+	// and for a storage server whose metrics could not be fetched.
+	DurableVersion int64 `json:"durable_version,omitempty"`
+
 	// KVStoreUsedBytes indicates how much space this process is using on its disk.
 	KVStoreUsedBytes *int64 `json:"kvstore_used_bytes"`
 
@@ -531,6 +535,10 @@ type FoundationDBStatusLogInfo struct {
 	RemoteLogReplicationFactor    int  `json:"remote_log_replication_factor,omitempty"`
 	SatelliteLogFaultTolerance    int  `json:"satellite_log_fault_tolerance,omitempty"`
 	SatelliteLogReplicationFactor int  `json:"satellite_log_replication_factor,omitempty"`
+
+	// BeginVersion is the version at which this generation of logs begins. For the current generation that is the version
+	// of the last recovery.
+	BeginVersion int64 `json:"begin_version,omitempty"`
 }
 
 // FoundationDBStatusLagInfo provides information about the lag being experienced by a storage

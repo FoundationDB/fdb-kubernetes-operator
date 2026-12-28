@@ -2240,7 +2240,7 @@ var _ = Describe("status_checks", func() {
 		DescribeTable(
 			"should return if the safety check is satisfied or not",
 			func(status *fdbv1beta2.FoundationDBStatus, currentUptime float64, minimumUptime float64, expected error) {
-				err := CanSafelyBounceProcesses(currentUptime, minimumUptime, status)
+				err := CanSafelyBounceProcesses(currentUptime, minimumUptime, false, status)
 				if expected == nil {
 					Expect(err).NotTo(HaveOccurred())
 				} else {
@@ -2366,6 +2366,80 @@ var _ = Describe("status_checks", func() {
 					"cannot perform a clean bounce based on cluster status, current recovery state: exploding",
 				),
 			),
+		)
+
+		DescribeTable(
+			"should only skip the clean bounce if no storage server could be behind the recovery",
+			func(
+				versionIncompatibleUpgrade bool,
+				recoveryState string,
+				recoveryVersion int64,
+				durableVersions []int64,
+				expected bool,
+			) {
+				processes := make(
+					map[fdbv1beta2.ProcessGroupID]fdbv1beta2.FoundationDBStatusProcessInfo,
+				)
+				for idx, durableVersion := range durableVersions {
+					processes[fdbv1beta2.ProcessGroupID(fmt.Sprintf("storage-%d", idx))] = fdbv1beta2.FoundationDBStatusProcessInfo{
+						Roles: []fdbv1beta2.FoundationDBStatusProcessRoleInfo{
+							{Role: string(fdbv1beta2.ProcessRoleCoordinator)},
+							{
+								Role:           string(fdbv1beta2.ProcessRoleStorage),
+								DurableVersion: durableVersion,
+							},
+						},
+					}
+				}
+
+				status := &fdbv1beta2.FoundationDBStatus{
+					Client: fdbv1beta2.FoundationDBStatusLocalClientInfo{
+						DatabaseStatus: fdbv1beta2.FoundationDBStatusClientDBStatus{
+							Available: true,
+						},
+					},
+					Cluster: fdbv1beta2.FoundationDBStatusClusterInfo{
+						BounceImpact: fdbv1beta2.FoundationDBBounceImpact{
+							CanCleanBounce: new(false),
+						},
+						Logs: []fdbv1beta2.FoundationDBStatusLogInfo{
+							{Current: true, BeginVersion: recoveryVersion},
+							{BeginVersion: 170526122},
+						},
+						Processes: processes,
+						RecoveryState: fdbv1beta2.RecoveryState{
+							ActiveGenerations: 2,
+							Name:              recoveryState,
+						},
+					},
+				}
+
+				err := CanSafelyBounceProcesses(42.0, 10.0, versionIncompatibleUpgrade, status)
+				if expected {
+					Expect(err).NotTo(HaveOccurred())
+				} else {
+					Expect(err).To(MatchError(fmt.Sprintf(
+						"cannot perform a clean bounce based on cluster status, current recovery state: %s",
+						recoveryState,
+					)))
+				}
+			},
+			Entry("all storage servers are past the recovery",
+				true, "all_logs_recruited", int64(410254955), []int64{628408617, 628408617}, true),
+			Entry("a storage server has made all data from before the recovery durable",
+				true, "all_logs_recruited", int64(410254955), []int64{628408617, 410254955}, true),
+			Entry("the status has no storage server",
+				true, "all_logs_recruited", int64(410254955), nil, true),
+			Entry("the durable version of a storage server is unknown",
+				true, "all_logs_recruited", int64(410254955), []int64{628408617, 0}, false),
+			Entry("a storage server is behind the recovery",
+				true, "all_logs_recruited", int64(368831046), []int64{363574304, 368831047}, false),
+			Entry("the version of the recovery is unknown",
+				true, "all_logs_recruited", int64(0), []int64{628408617}, false),
+			Entry("not all logs are recruited",
+				true, "accepting_commits", int64(410254955), []int64{628408617}, false),
+			Entry("the cluster is not upgraded",
+				false, "all_logs_recruited", int64(410254955), []int64{628408617}, false),
 		)
 	})
 

@@ -291,6 +291,8 @@ This will not attempt to restart any process that is flagged for removal.
 
 This will not restart processes until every process has been up for 600 seconds. This limit can be configured through the `minimumUptimeSecondsForBounce` field in the cluster spec.
 
+This will not restart processes while the cluster status reports that a clean bounce is not possible, which is the case until the last recovery is complete. There is one exception during a protocol-incompatible upgrade. A storage process that was restarted before all others already runs the new version and cannot read from the logs of the old version, so the recovery can stay in `all_logs_recruited` until the other processes are restarted as well. In that state the subreconciler restarts them, unless the status shows a storage server that could still be behind the last recovery, i.e. one whose `durable_version` is missing or lower than the `begin_version` of the current logs. The operator reports such a restart with the event `BounceDuringRecovery`.
+
 This action requires a lock.
 
 ### UpdatePods

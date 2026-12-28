@@ -596,10 +596,12 @@ func DefaultSafetyChecks(
 }
 
 // CanSafelyBounceProcesses returns nil when it is safe to do a bounce on the cluster or returns an error with more information
-// why it's not safe to bounce processes in the cluster.
+// why it's not safe to bounce processes in the cluster. During a version incompatible upgrade a recovery in the state
+// "all_logs_recruited" doesn't block the bounce, unless a storage server could be behind that recovery.
 func CanSafelyBounceProcesses(
 	currentUptime float64,
 	minimumUptime float64,
+	versionIncompatibleUpgrade bool,
 	status *fdbv1beta2.FoundationDBStatus,
 ) error {
 	err := DefaultSafetyChecks(status, 10, "bounce processes")
@@ -622,6 +624,13 @@ func CanSafelyBounceProcesses(
 	// https://github.com/apple/foundationdb/blob/7.3.29/fdbserver/Status.actor.cpp#L437-L448
 	if status.Cluster.BounceImpact.CanCleanBounce != nil &&
 		!*status.Cluster.BounceImpact.CanCleanBounce {
+		// A storage process that already runs the new version can only join the cluster again after all other processes
+		// are restarted. Without it the recovery only completes if the data distribution removes that storage server, which
+		// needs enough other storage servers.
+		if versionIncompatibleUpgrade && canInterruptRecovery(status) {
+			return nil
+		}
+
 		return fmt.Errorf(
 			"cannot perform a clean bounce based on cluster status, current recovery state: %s",
 			status.Cluster.RecoveryState.Name,
@@ -629,6 +638,47 @@ func CanSafelyBounceProcesses(
 	}
 
 	return nil
+}
+
+// canInterruptRecovery returns true if all logs of the last recovery are recruited and the status shows no storage server
+// that could be behind that recovery. In the recovery state "all_logs_recruited" the logs of the earlier generations are
+// kept until every storage server has made the data up to the version of the recovery durable, and until no backup worker
+// needs them. The status doesn't show the backup workers. If the restart comes too early, the next recovery needs the logs
+// of the earlier generations again. They are on disk and come back with the restart, like the logs of the current generation.
+// See: https://github.com/apple/foundationdb/blob/7.3.29/fdbserver/ClusterRecovery.actor.cpp#L450-L524
+func canInterruptRecovery(status *fdbv1beta2.FoundationDBStatus) bool {
+	if status.Cluster.RecoveryState.Name != "all_logs_recruited" {
+		return false
+	}
+
+	var recoveryVersion int64
+	for _, logs := range status.Cluster.Logs {
+		if logs.Current {
+			recoveryVersion = logs.BeginVersion
+		}
+	}
+
+	if recoveryVersion == 0 {
+		return false
+	}
+
+	// A process that already runs the new version is not part of the status. If the database can't read the list of the
+	// storage servers in time, the status has no storage role at all. The restart goes on in that case, as the database might
+	// not be able to read the list before that process is back.
+	for _, process := range status.Cluster.Processes {
+		for _, role := range process.Roles {
+			if role.Role != string(fdbv1beta2.ProcessRoleStorage) {
+				continue
+			}
+
+			// The durable version is 0 if the database couldn't fetch the metrics of the storage server.
+			if role.DurableVersion < recoveryVersion {
+				return false
+			}
+		}
+	}
+
+	return true
 }
 
 // CanSafelyExcludeProcesses currently performs the DefaultSafetyChecks. In the future this check might be extended to

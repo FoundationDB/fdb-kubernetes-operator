@@ -108,6 +108,7 @@ var _ = Describe("FoundationDBStatus", func() {
 								Seconds:  0.19625800000000002,
 								Versions: 196258,
 							},
+							DurableVersion:        69608832,
 							KVStoreUsedBytes:      ptr.To[int64](104878232),
 							KVStoreTotalBytes:     ptr.To[int64](135012552704),
 							KVStoreFreeBytes:      ptr.To[int64](84178223104),
@@ -147,6 +148,7 @@ var _ = Describe("FoundationDBStatus", func() {
 								Seconds:  2.1227,
 								Versions: 2122697,
 							},
+							DurableVersion:        69608832,
 							KVStoreUsedBytes:      ptr.To[int64](104878232),
 							KVStoreTotalBytes:     ptr.To[int64](135012552704),
 							KVStoreFreeBytes:      ptr.To[int64](84178239488),
@@ -202,6 +204,7 @@ var _ = Describe("FoundationDBStatus", func() {
 								Seconds:  0.19625800000000002,
 								Versions: 196258,
 							},
+							DurableVersion:        69805090,
 							KVStoreUsedBytes:      ptr.To[int64](104861752),
 							KVStoreTotalBytes:     ptr.To[int64](135012552704),
 							KVStoreFreeBytes:      ptr.To[int64](84178112512),
@@ -621,7 +624,7 @@ var _ = Describe("FoundationDBStatus", func() {
 	When(
 		"parsing a machine-readable status that contains the unreachable processes message",
 		func() {
-			It("should parse the cluster messages correct", func() {
+			It("should parse the cluster messages and the logs correct", func() {
 				statusFile, err := os.OpenFile(
 					filepath.Join("testdata", "unreachable_test_processes.json"),
 					os.O_RDONLY,
@@ -640,6 +643,8 @@ var _ = Describe("FoundationDBStatus", func() {
 				).To(Equal("100.82.115.41:4500:tls"))
 				Expect(statusParsed.Cluster.Messages[1].UnreachableProcesses).To(HaveLen(0))
 				Expect(statusParsed.Cluster.Messages[1].Name).To(Equal("status_incomplete"))
+				Expect(statusParsed.Cluster.Logs).To(HaveLen(1))
+				Expect(statusParsed.Cluster.Logs[0].BeginVersion).To(BeNumerically("==", 2194710))
 			})
 		},
 	)
