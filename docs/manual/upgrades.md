@@ -79,7 +79,7 @@ All Process Groups affected by such an issue can be discovered with the `Sidecar
 The best way forward for this is to replace the affected Pods with the following [kubectl fdb plugin](../../kubectl-fdb/Readme.md) command:
 
 ```bash
-kubectl fdb remove process-group -c cluster pod-1
+kubectl fdb remove process-groups -c cluster pod-1
 ```
 
 If the whole Pod is affected by the networking issue the operator will replace the Pod automatically if automatic replacements are enabled, which is the default.
@@ -310,6 +310,30 @@ One special case here is when the majority of the coordinators are restarted and
 In this case the operator is not able to handle the upgrade correctly since the returned cluster status has no information besides the coordinators that are reachable.
 During this time the FDB cluster will be unavailable.
 You have to manually restart all processes with the [kubectl fdb plugin](../../kubectl-fdb/Readme.md) with the command from above.
+
+Another special case is a cluster without `stateless` and `cluster_controller` processes.
+The cluster controller can run on a coordinator then, and the restart of a single process can be enough to make the FDB cluster unavailable, even if this process is not a coordinator.
+The operator gets no cluster status as long as the FDB cluster is unavailable, so it doesn't reach the [Restart Phase](#restart-phase).
+In this case you have to wait until all Pods have the configuration of the new version, and then restart all processes of the cluster:
+
+```bash
+kubectl fdb restart -c cluster --all-processes
+```
+
+With the unified image a Pod has the configuration if its annotation `foundationdb.org/launcher-current-configuration` contains the new version:
+
+```bash
+kubectl get pods -l foundationdb.org/fdb-cluster-name=cluster -o custom-columns='POD:.metadata.name,CONFIGURATION:.metadata.annotations.foundationdb\.org/launcher-current-configuration'
+```
+
+With the split image the `command` in `/var/dynamic-conf/fdbmonitor.conf` is `/var/dynamic-conf/bin/$fdb_version/fdbserver` with the new version then.
+If a Pod doesn't have the configuration yet, its processes start with the old version again, and you have to restart them once more after the Pod has the configuration.
+
+Without a cluster status the operator stops at the check of the client versions, so a Pod that doesn't have the configuration yet may never get it.
+Set `ignoreUpgradabilityChecks: true` in the spec then, so that the operator goes on, and remove it after the upgrade.
+
+If the FDB cluster consists of multiple `FoundationDBCluster` resources, wait until the Pods of all of them have the configuration, and then run the command for each of them.
+Don't restart the processes if one of the resources still has the old version in its spec: set the new version and `ignoreUpgradabilityChecks: true` in this resource first, and wait until its Pods have the configuration.
 
 #### Processes are not restarted during the restart Phase
 
