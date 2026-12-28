@@ -349,7 +349,7 @@ The operator will batch all outstanding inclusion together into a single include
 
 ### UpdateStatus (again)
 
-Once we have completed all other steps in reconciliation, we run the `UpdateStatus` subreconciler a second time to check that everything is in the desired state. If there is anything that is not in the desired state, the operator will requeue reconciliation.
+Once we have completed all other steps in reconciliation, we run the `UpdateStatus` subreconciler a second time to check that everything is in the desired state. If there is anything that is not in the desired state, the operator will requeue reconciliation. If everything is in the desired state but the database is not healthy or not fully replicated, the operator runs reconciliation again after 30 seconds, because Kubernetes sends no event when the health of the database changes.
 
 ## Backup Reconciliation
 
