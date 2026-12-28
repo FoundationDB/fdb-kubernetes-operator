@@ -62,8 +62,9 @@ var addPodsReconciler = addPods{}
 var subReconcilers = []clusterSubReconciler{
 	updateStatus{},
 	updateLockConfiguration{},
-	updateConfigMap{},
+	// Has to run before updateConfigMap, as a process that restarts with the new configuration needs the new binary.
 	checkClientCompatibility{},
+	updateConfigMap{},
 	deletePodsForBuggification{},
 	deleteTerminalPods{},
 	replaceMisconfiguredProcessGroups{},

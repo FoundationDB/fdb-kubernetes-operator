@@ -33,6 +33,28 @@ import (
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 )
 
+// minimumRecoveryTimeForClients is how old the last recovery has to be before the clients in the status count as all
+// clients. The cluster controller keeps them in memory and each coordinator tells it about its clients every 5 seconds, so
+// a new cluster controller starts with an empty list.
+const minimumRecoveryTimeForClients = 30 * time.Second
+
+// maximumRepairDelayForClients is how long a process group can have one of the conditionsWithImmediateRepair before the check
+// no longer waits for the clients. The wait also holds back the steps that repair the cluster. Without a limit a failure that
+// causes one recovery after the other, or that keeps the time since the last recovery out of the status, would hold back its
+// own repair.
+const maximumRepairDelayForClients = 5 * time.Minute
+
+// conditionsWithImmediateRepair has the conditions that deleteTerminalPods, addServices, addPVCs and addPods repair in the same
+// reconciliation. PodFailing is also set for a running Pod with a container that is not ready and for a Pod that hangs in its
+// deletion. Only a replacement repairs these, but the wait ends after maximumRepairDelayForClients for them too. All other
+// conditions are only repaired by a replacement of the process group.
+var conditionsWithImmediateRepair = map[fdbv1beta2.ProcessGroupConditionType]fdbv1beta2.None{
+	fdbv1beta2.PodFailing:     {},
+	fdbv1beta2.MissingPod:     {},
+	fdbv1beta2.MissingPVC:     {},
+	fdbv1beta2.MissingService: {},
+}
+
 // checkClientCompatibility confirms that all clients are compatible with the
 // version of FoundationDB configured on the cluster.
 type checkClientCompatibility struct{}
@@ -113,7 +135,54 @@ func (c checkClientCompatibility) reconcile(
 		return &requeue{message: message, delay: 1 * time.Minute}
 	}
 
+	// Without the recovery state, or without a database, the status has 0 seconds and the wait would have no end.
+	secondsSinceLastRecovered := status.Cluster.RecoveryState.SecondsSinceLastRecovered
+	if cluster.Status.Configured &&
+		runningVersion.SupportsRecoveryState() && r.EnableRecoveryState &&
+		secondsSinceLastRecovered < minimumRecoveryTimeForClients.Seconds() &&
+		!isRepairOverdue(cluster) {
+		return &requeue{
+			message: fmt.Sprintf(
+				"last recovery was %.2f seconds ago, the status may not have all clients yet",
+				secondsSinceLastRecovered,
+			),
+			delay: 10 * time.Second,
+		}
+	}
+
 	return nil
+}
+
+// isRepairOverdue returns true if a process group is marked for removal, has had one of the conditionsWithImmediateRepair for
+// longer than maximumRepairDelayForClients, or has had another failure for so long that it can be replaced automatically.
+func isRepairOverdue(cluster *fdbv1beta2.FoundationDBCluster) bool {
+	maximumDelay := int(maximumRepairDelayForClients.Seconds())
+	canReplace := cluster.GetEnableAutomaticReplacements() &&
+		cluster.GetMaxConcurrentAutomaticReplacements() > 0
+	for _, processGroup := range cluster.Status.ProcessGroups {
+		if processGroup.IsMarkedForRemoval() {
+			return true
+		}
+
+		_, failureTime := processGroup.NeedsReplacementWithConditions(
+			maximumDelay,
+			maximumDelay,
+			conditionsWithImmediateRepair,
+		)
+		if failureTime == 0 && canReplace {
+			_, failureTime = processGroup.NeedsReplacementWithConditions(
+				cluster.GetFailureDetectionTimeSeconds(),
+				cluster.GetTaintReplacementTimeSeconds(),
+				cluster.GetConditionsThatNeedReplacement(),
+			)
+		}
+
+		if failureTime != 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 // getUnsupportedClients check if all clients supports at least the target version. If a process supports a newer version than
