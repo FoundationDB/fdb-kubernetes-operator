@@ -21,6 +21,8 @@
 package cmd
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -31,6 +33,9 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
+
+// restartTimeout is the time limit for the restart of the processes in a single Pod.
+const restartTimeout = 1 * time.Minute
 
 func newRestartCmd(streams genericiooptions.IOStreams) *cobra.Command {
 	o := newFDBOptions(streams)
@@ -48,16 +53,12 @@ func newRestartCmd(streams genericiooptions.IOStreams) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			allProcesses, err := cmd.Flags().GetBool("all-processes")
-			if err != nil {
-				return err
-			}
 			processGroupSelectionOpts, err := getProcessSelectionOptsFromFlags(cmd, o, args)
 			if err != nil {
 				return err
 			}
-			// TODO(nic): consider putting "allProcesses" into the process selection functions to avoid having these checks outside for more sensitive commands
-			if len(args) == 0 && !allProcesses && len(processGroupSelectionOpts.conditions) == 0 &&
+			if len(args) == 0 && !processGroupSelectionOpts.allProcesses &&
+				len(processGroupSelectionOpts.conditions) == 0 &&
 				len(processGroupSelectionOpts.matchLabels) == 0 &&
 				processGroupSelectionOpts.processClass == "" {
 				return cmd.Help()
@@ -77,27 +78,34 @@ func newRestartCmd(streams genericiooptions.IOStreams) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			var errs []error
 			for cluster, podNames := range podsByCluster {
-				err := restartProcesses(
+				if wait && !confirmAction(fmt.Sprintf(
+					"Restart %v in cluster %s/%s",
+					podNames,
+					processGroupSelectionOpts.namespace,
+					cluster.Name,
+				)) {
+					errs = append(errs, errors.New("user aborted the restart"))
+					break
+				}
+
+				errs = append(errs, restartProcesses(
 					cmd,
 					config,
 					kubeClient,
 					podNames,
 					processGroupSelectionOpts.namespace,
-					cluster.Name,
-					wait,
+					restartTimeout,
 					sleep,
-				)
-				if err != nil {
-					return err
-				}
+				))
 			}
 
-			return nil
+			return errors.Join(errs...)
 		},
 		Example: `
 # Restart processes for a cluster in the current namespace
-kubectl fdb restart -c cluster pod-1 -i pod-2
+kubectl fdb restart -c cluster pod-1 pod-2
 
 # Restart processes for a cluster in the namespace default
 kubectl fdb -n default restart -c cluster pod-1 pod-2
@@ -115,7 +123,8 @@ See help for even more process group selection options, such as by processClass,
 `,
 	}
 	addProcessSelectionFlags(cmd)
-	cmd.Flags().Bool("all-processes", false, "restart all processes of this cluster.")
+	cmd.Flags().Bool("all-processes", false, "restart all processes of the provided cluster. "+
+		"It is incompatible with Pod names and the other options that select process groups.")
 	cmd.SetOut(o.Out)
 	cmd.SetErr(o.ErrOut)
 	cmd.SetIn(o.In)
@@ -140,27 +149,50 @@ func convertConditions(inputConditions []string) ([]fdbv1beta2.ProcessGroupCondi
 	return res, nil
 }
 
+// restartProcesses restarts the processes of all provided Pods. An error in one Pod, e.g. because its node is not
+// reachable, doesn't stop the restart of the others.
 func restartProcesses(
 	cmd *cobra.Command,
 	restConfig *rest.Config,
 	kubeClient client.Client,
 	podNames []string,
-	namespace, clusterName string,
-	wait bool,
+	namespace string,
+	timeout time.Duration,
 	sleep uint16,
 ) error {
-	if wait {
-		if !confirmAction(
-			fmt.Sprintf("Restart %v in cluster %s/%s", podNames, namespace, clusterName),
-		) {
-			return fmt.Errorf("user aborted the removal")
+	var errs []error
+	for _, pod := range podNames {
+		cmd.Printf("Restart process: %s\n", pod)
+		err := restartProcess(cmd.Context(), restConfig, kubeClient, namespace, pod, timeout)
+		if err != nil {
+			// The returned error is only printed after the last Pod, and the restart of the others can take a while.
+			cmd.PrintErrf("Could not restart process: %s: %v\n", pod, err)
+			errs = append(errs, fmt.Errorf("could not restart process: %s: %w", pod, err))
 		}
+		time.Sleep(time.Duration(sleep) * time.Second)
 	}
 
-	for _, pod := range podNames {
-		cmd.Printf("Restart process: %s\n", podNames)
+	return errors.Join(errs...)
+}
+
+// restartProcess restarts the processes of a single Pod and returns an error if this takes longer than the timeout. The
+// request is not ended in that case, so the processes of the Pod can still be restarted later.
+func restartProcess(
+	ctx context.Context,
+	restConfig *rest.Config,
+	kubeClient client.Client,
+	namespace string,
+	pod string,
+	timeout time.Duration,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	// The client doesn't check the context while it waits for the first response of the API server, so it is checked here.
+	result := make(chan error, 1)
+	go func() {
 		_, _, err := kubeHelper.ExecuteCommand(
-			cmd.Context(),
+			ctx,
 			kubeClient,
 			restConfig,
 			namespace,
@@ -169,11 +201,13 @@ func restartProcesses(
 			"pkill fdbserver || true",
 			false,
 		)
-		if err != nil {
-			return err
-		}
-		time.Sleep(time.Duration(sleep) * time.Second)
-	}
+		result <- err
+	}()
 
-	return nil
+	select {
+	case err := <-result:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

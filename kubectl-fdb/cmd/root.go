@@ -189,6 +189,8 @@ type processGroupSelectionOptions struct {
 	matchLabels  map[string]string
 	processClass string
 	conditions   []fdbv1beta2.ProcessGroupConditionType
+	// allProcesses selects all Pods of the cluster. Only the restart command has a flag for it.
+	allProcesses bool
 }
 
 func addProcessSelectionFlags(cmd *cobra.Command) {
@@ -236,6 +238,13 @@ func getProcessSelectionOptsFromFlags(
 	if err != nil {
 		return opts, err
 	}
+	var allProcesses bool
+	if cmd.Flags().Lookup("all-processes") != nil {
+		allProcesses, err = cmd.Flags().GetBool("all-processes")
+		if err != nil {
+			return opts, err
+		}
+	}
 	namespace, err := getNamespace(*o.configFlags.Namespace)
 	if err != nil {
 		return opts, err
@@ -248,5 +257,6 @@ func getProcessSelectionOptsFromFlags(
 		clusterLabel: clusterLabel,
 		processClass: processClass,
 		conditions:   conditions,
+		allProcesses: allProcesses,
 	}, nil
 }

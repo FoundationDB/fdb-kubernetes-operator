@@ -612,13 +612,22 @@ func getPodNamesByCluster(
 		return nil, errors.New("podNames will not be selected without cluster specification")
 	}
 	if opts.clusterName == "" { // cli has a default for clusterLabel
-		if opts.processClass != "" || len(opts.conditions) > 0 || len(opts.matchLabels) > 0 {
+		if opts.allProcesses || opts.processClass != "" || len(opts.conditions) > 0 ||
+			len(opts.matchLabels) > 0 {
 			return nil, errors.New(
 				"selection of pods / process groups by cluster-label (cross-cluster selection) is " +
-					"incompatible with process-class, process-condition, and match-labels options.  " +
+					"incompatible with all-processes, process-class, process-condition, and match-labels options.  " +
 					"Please specify a cluster",
 			)
 		}
+	}
+
+	if opts.allProcesses && (len(opts.ids) > 0 || opts.processClass != "" ||
+		len(opts.conditions) > 0 || len(opts.matchLabels) > 0) {
+		return nil, errors.New(
+			"selection of all processes is incompatible with pod names and with the process-class, " +
+				"process-condition, and match-labels options",
+		)
 	}
 
 	if len(opts.conditions) > 0 && opts.processClass != "" {
@@ -647,7 +656,23 @@ func getPodNamesByCluster(
 	}
 	// find the desired process groups in the single cluster
 	var podNames []string
-	if opts.processClass != "" { // match against a whole process class, ignore provided ids
+	if opts.allProcesses {
+		pods, err := getPodsForCluster(cmd.Context(), kubeClient, cluster)
+		if err != nil {
+			return nil, err
+		}
+		for _, pod := range pods.Items {
+			if pod.Status.Phase != corev1.PodRunning {
+				cmd.PrintErrf(
+					"Skipping Pod: %s, Pod is not running, current phase: %s\n",
+					pod.Name,
+					pod.Status.Phase,
+				)
+				continue
+			}
+			podNames = append(podNames, pod.Name)
+		}
+	} else if opts.processClass != "" { // match against a whole process class, ignore provided ids
 		podNames = getPodsWithProcessClass(cluster, opts.processClass)
 	} else if len(opts.matchLabels) > 0 {
 		podNames, err = getPodsMatchingLabels(kubeClient, cluster, opts.namespace, opts.matchLabels)
