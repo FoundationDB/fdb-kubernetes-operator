@@ -341,6 +341,75 @@ var _ = Describe("cluster_controller", func() {
 			})
 		})
 
+		When("the database is not healthy at the end of a reconciliation", func() {
+			BeforeEach(func() {
+				generationGap = 0
+			})
+
+			// completeEvents returns the number of events for a complete reconciliation of the cluster.
+			completeEvents := func() int {
+				events := &corev1.EventList{}
+				Expect(k8sClient.List(context.Background(), events)).To(Succeed())
+
+				var count int
+				for _, event := range events.Items {
+					if event.InvolvedObject.UID == cluster.UID &&
+						event.Reason == "ReconciliationComplete" {
+						count++
+					}
+				}
+
+				return count
+			}
+
+			DescribeTable("should reconcile again until the database is healthy",
+				func(updateStatus func(status *fdbv1beta2.FoundationDBStatus)) {
+					events := completeEvents()
+					adminClient, err := mock.NewMockAdminClientUncast(cluster, k8sClient)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(adminClient.FreezeStatus()).To(Succeed())
+					updateStatus(adminClient.FrozenStatus)
+
+					request := reconcile.Request{Namespace: cluster.Namespace, Name: cluster.Name}
+					for range 3 {
+						result, err := clusterReconciler.Reconcile(context.Background(), request)
+						Expect(err).NotTo(HaveOccurred())
+						Expect(result).To(Equal(reconcile.Result{RequeueAfter: 30 * time.Second}))
+						// Only the first run with an unhealthy database sends the event.
+						Expect(completeEvents()).To(Equal(events + 1))
+					}
+
+					generation, err := reloadCluster(cluster)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(generation).To(Equal(originalVersion))
+					Expect(
+						cluster.Status.Health.Healthy && cluster.Status.Health.FullReplication,
+					).To(BeFalse())
+
+					adminClient.UnfreezeStatus()
+					result, err := clusterReconciler.Reconcile(context.Background(), request)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(result).To(Equal(reconcile.Result{}))
+					Expect(completeEvents()).To(Equal(events + 2))
+
+					_, err = reloadCluster(cluster)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(cluster.Status.Health.Healthy).To(BeTrue())
+					Expect(cluster.Status.Health.FullReplication).To(BeTrue())
+				},
+				Entry("the database is unhealthy",
+					func(status *fdbv1beta2.FoundationDBStatus) {
+						status.Client.DatabaseStatus.Healthy = false
+					},
+				),
+				Entry("the database is not fully replicated",
+					func(status *fdbv1beta2.FoundationDBStatus) {
+						status.Cluster.FullReplication = false
+					},
+				),
+			)
+		})
+
 		When("converting a cluster to use unified images", func() {
 			BeforeEach(func() {
 				// There is a bug in the fake client that when updating the status the spec is updated.

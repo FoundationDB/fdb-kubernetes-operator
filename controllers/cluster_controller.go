@@ -55,6 +55,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+// unhealthyRequeueDelay is the time until a reconciled cluster is reconciled again while its database is not healthy.
+const unhealthyRequeueDelay = 30 * time.Second
+
 // addPodsReconciler is the reconciler for addPods.
 var addPodsReconciler = addPods{}
 
@@ -343,6 +346,9 @@ func (r *FoundationDBClusterReconciler) Reconcile(
 	}
 
 	originalGeneration := cluster.Generation
+	// The subreconcilers update the status, so remember if this run only repeats the last one for the health of the database.
+	repeatedRun := cluster.Status.Generations.Reconciled == originalGeneration &&
+		!databaseIsHealthy(cluster)
 	normalizedSpec := cluster.Spec.DeepCopy()
 	var delayedRequeueDuration time.Duration
 	var delayedRequeue bool
@@ -395,14 +401,37 @@ func (r *FoundationDBClusterReconciler) Reconcile(
 	}
 
 	clusterLog.Info("Reconciliation complete", "generation", cluster.Status.Generations.Reconciled)
-	r.Recorder.Event(
-		cluster,
-		corev1.EventTypeNormal,
-		"ReconciliationComplete",
-		fmt.Sprintf("Reconciled generation %d", cluster.Status.Generations.Reconciled),
-	)
+	// The number of events per object is limited. An event for each run of an unhealthy cluster would use up that limit, and
+	// other events of the cluster would be dropped.
+	if !repeatedRun || databaseIsHealthy(cluster) {
+		r.Recorder.Event(
+			cluster,
+			corev1.EventTypeNormal,
+			"ReconciliationComplete",
+			fmt.Sprintf("Reconciled generation %d", cluster.Status.Generations.Reconciled),
+		)
+	}
+
+	// Kubernetes sends no event when the health of the database changes, so without another run the status would keep
+	// the health that the database had during this one.
+	if !databaseIsHealthy(cluster) {
+		clusterLog.Info(
+			"Database is not healthy, reconciling again to update the health in the status",
+			"health",
+			cluster.Status.Health,
+			"requeueAfter",
+			unhealthyRequeueDelay.String(),
+		)
+
+		return ctrl.Result{RequeueAfter: unhealthyRequeueDelay}, nil
+	}
 
 	return ctrl.Result{}, nil
+}
+
+// databaseIsHealthy returns true if the database is healthy and fully replicated according to the status of the cluster.
+func databaseIsHealthy(cluster *fdbv1beta2.FoundationDBCluster) bool {
+	return cluster.Status.Health.Healthy && cluster.Status.Health.FullReplication
 }
 
 // statusFetchErrorKey is the context key under which the error of a failed machine-readable status fetch is stored.
