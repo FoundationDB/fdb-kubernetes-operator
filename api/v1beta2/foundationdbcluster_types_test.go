@@ -3135,6 +3135,43 @@ var _ = Describe("[api] FoundationDBCluster", func() {
 		)
 	})
 
+	DescribeTable("when getting the addresses that the status can have for a coordinator",
+		func(input string, dnsName string, expected []string) {
+			address, err := ParseProcessAddress(input)
+			Expect(err).NotTo(HaveOccurred())
+
+			forms := address.CoordinatorForms(dnsName)
+			result := make([]string, 0, len(forms))
+			for _, form := range forms {
+				result = append(result, form.String())
+			}
+			Expect(result).To(Equal(expected))
+		},
+		Entry("with a DNS name",
+			"127.0.0.1:4501",
+			"host.example.org",
+			[]string{
+				"127.0.0.1:4501",
+				"127.0.0.1:4501(fromHostname)",
+				"host.example.org:4501",
+			},
+		),
+		Entry("with a DNS name and the TLS flag",
+			"127.0.0.1:4500:tls",
+			"host.example.org",
+			[]string{
+				"127.0.0.1:4500:tls",
+				"127.0.0.1:4500:tls(fromHostname)",
+				"host.example.org:4500:tls",
+			},
+		),
+		Entry("without a DNS name",
+			"[::1]:4500:tls",
+			"",
+			[]string{"[::1]:4500:tls", "[::1]:4500:tls(fromHostname)"},
+		),
+	)
+
 	When("a process group is being removed", func() {
 		It("should remove the process group", func() {
 			cluster := &FoundationDBCluster{

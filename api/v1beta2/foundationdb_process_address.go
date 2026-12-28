@@ -290,6 +290,24 @@ func (address ProcessAddress) MachineAddress() string {
 	return address.StringAddress
 }
 
+// CoordinatorForms returns the addresses that the cluster status can have for a coordinator on the process with this address.
+// The first one is the address itself. If the cluster file has DNS names, the status has the address that the name was
+// resolved to, or the name. The name is the last one, and it is left out if dnsName is empty.
+func (address ProcessAddress) CoordinatorForms(dnsName string) []ProcessAddress {
+	resolved := address
+	resolved.FromHostname = true
+	forms := []ProcessAddress{address, resolved}
+	if dnsName != "" {
+		forms = append(forms, ProcessAddress{
+			StringAddress: dnsName,
+			Port:          address.Port,
+			Flags:         address.Flags,
+		})
+	}
+
+	return forms
+}
+
 // StringWithoutFlags gets the string representation of an address without flags.
 func (address ProcessAddress) StringWithoutFlags() string {
 	if address.Port == 0 {

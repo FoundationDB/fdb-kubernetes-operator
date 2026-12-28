@@ -449,27 +449,21 @@ func CheckCoordinatorValidity(
 			}
 		}
 
-		coordinatorAddress := ""
-		_, isCoordinatorWithIP := coordinatorStatus[ipAddress.String()]
-		if isCoordinatorWithIP {
-			coordinatorAddress = ipAddress.String()
-		}
-
+		var coordinatorAddress string
+		var isCoordinatorWithIP, isCoordinatorWithDNS bool
 		dnsName := process.Locality[fdbv1beta2.FDBLocalityDNSNameKey]
-		dnsAddress := fdbv1beta2.ProcessAddress{
-			StringAddress: dnsName,
-			Port:          ipAddress.Port,
-			Flags:         ipAddress.Flags,
-		}
-		_, isCoordinatorWithDNS := coordinatorStatus[dnsAddress.String()]
-		if !isCoordinatorWithDNS {
-			dnsAddress = ipAddress
-			dnsAddress.FromHostname = true
-			_, isCoordinatorWithDNS = coordinatorStatus[dnsAddress.String()]
-		}
+		for formIndex, address := range ipAddress.CoordinatorForms(dnsName) {
+			if _, ok := coordinatorStatus[address.String()]; !ok {
+				continue
+			}
 
-		if isCoordinatorWithDNS {
-			coordinatorAddress = dnsAddress.String()
+			coordinatorAddress = address.String()
+			// Only the first address is not from a DNS name.
+			if formIndex == 0 {
+				isCoordinatorWithIP = true
+			} else {
+				isCoordinatorWithDNS = true
+			}
 		}
 
 		if coordinatorAddress != "" {
