@@ -2737,6 +2737,55 @@ var _ = Describe("CanSafelyChangeCoordinators", func() {
 			Expect(err).NotTo(HaveOccurred())
 		})
 
+		DescribeTable("when the cluster file has DNS names and the coordinator is up",
+			func(coordinator fdbv1beta2.ProcessAddress) {
+				process := baseStatus.Cluster.Processes["coord1"]
+				process.Address.Port = coordinator.Port
+				process.Address.Flags = coordinator.Flags
+				process.Locality[fdbv1beta2.FDBLocalityDNSNameKey] = "coord1.default.svc.cluster.local"
+				baseStatus.Cluster.Processes["coord1"] = process
+				baseStatus.Client.Coordinators.Coordinators[0].Address = coordinator
+				// Enough for a missing coordinator, too short for one that is up.
+				baseStatus.Cluster.RecoveryState.SecondsSinceLastRecovered = 400.0
+
+				Expect(CanSafelyChangeCoordinators(
+					logr.Discard(),
+					cluster,
+					baseStatus,
+					minimumUptimeForMissing,
+					minimumUptimeForUndesired,
+				)).To(MatchError(ContainSubstring("cluster is not up for long enough")))
+			},
+			Entry("when the status has the name",
+				fdbv1beta2.ProcessAddress{
+					StringAddress: "coord1.default.svc.cluster.local",
+					Port:          4501,
+				},
+			),
+			Entry("when the status has the resolved address",
+				fdbv1beta2.ProcessAddress{
+					IPAddress:    net.ParseIP("127.0.0.1"),
+					Port:         4501,
+					FromHostname: true,
+				},
+			),
+			Entry("when the status has the name and the TLS flag",
+				fdbv1beta2.ProcessAddress{
+					StringAddress: "coord1.default.svc.cluster.local",
+					Port:          4500,
+					Flags:         map[string]bool{"tls": true},
+				},
+			),
+			Entry("when the status has the resolved address and the TLS flag",
+				fdbv1beta2.ProcessAddress{
+					IPAddress:    net.ParseIP("127.0.0.1"),
+					Port:         4500,
+					Flags:        map[string]bool{"tls": true},
+					FromHostname: true,
+				},
+			),
+		)
+
 		It("should fail when uptime is insufficient with excluded coordinators", func() {
 			// Exclude the coordinator
 			baseStatus.Cluster.Processes["coord1"] = fdbv1beta2.FoundationDBStatusProcessInfo{

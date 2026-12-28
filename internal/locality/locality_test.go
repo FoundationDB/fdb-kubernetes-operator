@@ -2098,6 +2098,34 @@ var _ = Describe("Localities", func() {
 				})
 			})
 
+			DescribeTable(
+				"the pods have DNS names assigned and the status has the coordinators with DNS",
+				func(tls bool, coordinatorFormat string) {
+					cluster.Spec.MainContainer.EnableTLS = tls
+					status = generateDefaultStatus(tls)
+					coordinatorStatus = map[string]bool{}
+					for id, process := range status.Cluster.Processes {
+						process.Locality[fdbv1beta2.FDBLocalityDNSNameKey] = process.Locality[fdbv1beta2.FDBLocalityZoneIDKey]
+						coordinatorStatus[fmt.Sprintf(coordinatorFormat, id)] = false
+					}
+
+					coordinatorsValid, addressesValid, err := CheckCoordinatorValidity(
+						logr.Discard(),
+						cluster,
+						status,
+						coordinatorStatus,
+					)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(coordinatorsValid).To(BeTrue())
+					Expect(addressesValid).To(BeTrue())
+					Expect(coordinatorStatus).To(HaveEach(BeTrue()))
+				},
+				Entry("when it is the resolved address", false, "1.1.1.%s:4501(fromHostname)"),
+				Entry("when it is the name with the TLS flag", true, "test-%s:4500:tls"),
+				Entry("when it is the resolved address with the TLS flag",
+					true, "1.1.1.%s:4500:tls(fromHostname)"),
+			)
+
 			When(
 				"the pods have DNS names assigned and the coordinator have DNS names but DNS is disabled",
 				func() {

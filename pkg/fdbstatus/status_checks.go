@@ -887,12 +887,12 @@ func CanSafelyChangeCoordinators(
 	}
 
 	for _, process := range status.Cluster.Processes {
-		processAddr := process.Address.String()
-		if _, ok := coordinators[processAddr]; !ok {
-			continue
+		dnsName := process.Locality[fdbv1beta2.FDBLocalityDNSNameKey]
+		for _, address := range process.Address.CoordinatorForms(dnsName) {
+			if _, ok := coordinators[address.String()]; ok {
+				coordinators[address.String()] = true
+			}
 		}
-
-		coordinators[processAddr] = true
 	}
 
 	for _, isPresent := range coordinators {
