@@ -29,6 +29,7 @@ import (
 	"github.com/go-logr/logr"
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
+	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/podmanager"
 )
 
 // removeIncompatibleProcesses is a reconciler that will restart incompatible fdbserver processes, this can happen
@@ -119,13 +120,16 @@ func processIncompatibleProcesses(
 			continue
 		}
 
-		if isIncompatible(incompatibleConnections, processGroup) {
+		// The process group can still have the address of an earlier Pod, and the cluster status can report that address
+		// as incompatible after the new Pod is there. Only the addresses of the current Pod count.
+		addresses := podmanager.GetPublicIPs(pod, logger)
+		if isIncompatible(incompatibleConnections, addresses) {
 			logger.Info(
 				"recreate Pod for process group with incompatible version",
 				"processGroupID",
 				processGroup.ProcessGroupID,
 				"address",
-				processGroup.Addresses,
+				addresses,
 			)
 			incompatiblePods = append(incompatiblePods, pod)
 		}
@@ -175,12 +179,17 @@ func parseIncompatibleConnections(
 	return result
 }
 
-// isIncompatible checks if the process group is in the list of incompatible connections.
+// isIncompatible checks if one of the addresses is in the list of incompatible connections.
 func isIncompatible(
 	incompatibleConnections map[string]fdbv1beta2.None,
-	processGroup *fdbv1beta2.ProcessGroupStatus,
+	addresses []string,
 ) bool {
-	for _, address := range processGroup.Addresses {
+	for _, address := range addresses {
+		// A Pod without an address has an empty string in its list of addresses.
+		if address == "" {
+			continue
+		}
+
 		if _, ok := incompatibleConnections[address]; ok {
 			return true
 		}
