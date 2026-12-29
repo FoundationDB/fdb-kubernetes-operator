@@ -98,8 +98,8 @@ The cluster reconciler runs the following subreconcilers:
 
 1. [UpdateStatus](#updatestatus)
 1. [UpdateLockConfiguration](#updatelockconfiguration)
-1. [UpdateConfigMap](#updateconfigmap)
 1. [CheckClientCompatibility](#checkclientcompatibility)
+1. [UpdateConfigMap](#updateconfigmap)
 1. [DeletePodsForBuggification](#deletepodsforbuggification)
 1. [ReplaceMisconfiguredProcessGroups](#replacemisconfiguredprocessgroups)
 1. [ReplaceFailedProcessGroups](#replacefailedprocessGroups)
@@ -138,17 +138,19 @@ The `UpdateStatus` subreconciler is responsible for updating the `status` field 
 
 The `UpdateLockConfiguration` subreconciler sets fields in the database to manage the deny list for the cluster locking system. See the [Locking Operations](#locking-operations) section for more information about this locking system.
 
-### UpdateConfigMap
-
-The `UpdateConfigMap` subreconciler creates a `ConfigMap` object for the cluster's configuration, and updates it as necessary. It is responsible for updating the labels and annotations on the `ConfigMap` in addition to the data.
-
 ### CheckClientCompatibility
 
-The `CheckClientCompatibility` subreconciler is used during upgrades to ensure that every client is compatible with the new version of FoundationDB. When it detects that the `version` in the cluster spec is protocol-compatible with the `runningVersion` in the cluster status, this will do nothing. When these are different, it means there is a pending upgrade. This subreconciler will check the `connected_clients` field in the database status, and if it finds any clients whose max supported protocol version is not the same as the `version` from the cluster spec, it will fail reconciliation. This prevents upgrading a database until all clients have been updated with a compatible client library.
+The `CheckClientCompatibility` subreconciler is used during upgrades to ensure that every client is compatible with the new version of FoundationDB. When it detects that the `version` in the cluster spec is protocol-compatible with the `runningVersion` in the cluster status, this will do nothing. When these are different, it means there is a pending upgrade. This subreconciler will check the `connected_clients` field in the database status, and if it finds any clients whose max supported protocol version is not the same as the `version` from the cluster spec, it will fail reconciliation. This prevents upgrading a database until all clients have been updated with a compatible client library. It runs before `UpdateConfigMap`, because a process that restarts with the new configuration needs the binary of the new version.
+
+The status can miss clients for some seconds after a recovery of the database. This subreconciler therefore waits until the last recovery is at least 30 seconds old. It does not wait if the database is not configured yet, if the operator runs with `--enable-recovery-state=false`, or if the running version is older than 7.1.22, because the status of such a version may not have the time of the last recovery. The wait holds back the repair of the cluster too. So it also does not wait if a process group is marked for removal, or has had the condition `PodFailing`, `MissingPod`, `MissingPVC` or `MissingService` for more than 5 minutes. Another condition that requires a replacement ends the wait when the automatic replacement is due, see [ReplaceFailedProcessGroups](#replacefailedprocessgroups).
 
 This subreconciler will also ensure that if the versions are protocol-incompatible, the new version is more recent than the cluster's current version. The level of support for protocol-incompatible downgrades is more nuanced than the path for upgrades, and the [FoundationDB docs](https://apple.github.io/foundationdb/administration.html#version-specific-notes-on-downgrading) have more details on this path.
 
 You can skip these checks by setting the `ignoreUpgradabilityChecks` flag in the cluster spec.
+
+### UpdateConfigMap
+
+The `UpdateConfigMap` subreconciler creates a `ConfigMap` object for the cluster's configuration, and updates it as necessary. It is responsible for updating the labels and annotations on the `ConfigMap` in addition to the data.
 
 ### DeletePodsForBuggification
 
