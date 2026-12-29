@@ -505,6 +505,22 @@ var _ = Describe("bounceProcesses", func() {
 		})
 
 		Context("with a pending upgrade", func() {
+			// getRecoveryEvents returns the messages of the events for a bounce during a recovery.
+			getRecoveryEvents := func() []string {
+				events := &corev1.EventList{}
+				Expect(k8sClient.List(context.Background(), events)).To(Succeed())
+
+				var messages []string
+				for _, event := range events.Items {
+					if event.InvolvedObject.UID == cluster.UID &&
+						event.Reason == "BounceDuringRecovery" {
+						messages = append(messages, event.Message)
+					}
+				}
+
+				return messages
+			}
+
 			BeforeEach(func() {
 				cluster.Spec.Version = fdbv1beta2.Versions.NextMajorVersion.String()
 				for _, processGroup := range cluster.Status.ProcessGroups {
@@ -524,6 +540,10 @@ var _ = Describe("bounceProcesses", func() {
 					}
 				}
 				Expect(adminClient.KilledAddresses).To(Equal(addresses))
+			})
+
+			It("should not report a bounce during the recovery", func() {
+				Expect(getRecoveryEvents()).To(BeEmpty())
 			})
 
 			It("should update the running version in the status", func() {
@@ -735,6 +755,85 @@ var _ = Describe("bounceProcesses", func() {
 					)
 					Expect(err).NotTo(HaveOccurred())
 					Expect(pendingUpgrades).NotTo(BeEmpty())
+				})
+			})
+
+			When("one process already runs the new version and blocks the recovery", func() {
+				var upgradedProcessGroup *fdbv1beta2.ProcessGroupStatus
+				var storageRole *fdbv1beta2.FoundationDBStatusProcessRoleInfo
+
+				BeforeEach(func() {
+					upgradedProcessGroup = internal.PickProcessGroups(
+						cluster,
+						fdbv1beta2.ProcessClassStorage,
+						1,
+					)[0]
+					adminClient.MockMissingProcessGroup(upgradedProcessGroup.ProcessGroupID, true)
+					upgradedProcessGroup.ProcessGroupConditions = []*fdbv1beta2.ProcessGroupCondition{
+						{
+							ProcessGroupConditionType: fdbv1beta2.MissingProcesses,
+							Timestamp:                 time.Now().Add(-5 * time.Minute).Unix(),
+						},
+					}
+
+					Expect(adminClient.FreezeStatus()).To(Succeed())
+					frozenCluster := &adminClient.FrozenStatus.Cluster
+					frozenCluster.BounceImpact.CanCleanBounce = new(false)
+					frozenCluster.RecoveryState.Name = "all_logs_recruited"
+					frozenCluster.RecoveryState.SecondsSinceLastRecovered = 126.755
+					frozenCluster.Logs = []fdbv1beta2.FoundationDBStatusLogInfo{
+						{Current: true, BeginVersion: 410254955},
+						{BeginVersion: 299751203},
+					}
+					for id, process := range frozenCluster.Processes {
+						if process.ProcessClass != fdbv1beta2.ProcessClassStorage {
+							continue
+						}
+						process.Roles = []fdbv1beta2.FoundationDBStatusProcessRoleInfo{
+							{
+								Role:           string(fdbv1beta2.ProcessRoleStorage),
+								DurableVersion: 628408617,
+							},
+						}
+						frozenCluster.Processes[id] = process
+						storageRole = &process.Roles[0]
+					}
+				})
+
+				It("should kill all processes except the upgraded process", func() {
+					Expect(requeue).NotTo(BeNil())
+					Expect(requeue.message).To(Equal("fetch latest status after upgrade"))
+
+					addresses := make(map[string]fdbv1beta2.None, len(cluster.Status.ProcessGroups))
+					for _, processGroup := range cluster.Status.ProcessGroups {
+						if processGroup.ProcessGroupID == upgradedProcessGroup.ProcessGroupID {
+							continue
+						}
+						for _, address := range processGroup.Addresses {
+							addresses[fmt.Sprintf("%s:4501", address)] = fdbv1beta2.None{}
+						}
+					}
+					Expect(adminClient.KilledAddresses).To(Equal(addresses))
+				})
+
+				It("should report the bounce during the recovery", func() {
+					Expect(getRecoveryEvents()).To(ConsistOf(
+						"Bouncing processes before the last recovery is complete, current recovery state: all_logs_recruited",
+					))
+				})
+
+				When("another storage server is behind the recovery", func() {
+					BeforeEach(func() {
+						storageRole.DurableVersion = 410254954
+					})
+
+					It("should not kill any processes", func() {
+						Expect(requeue).NotTo(BeNil())
+						Expect(requeue.message).To(Equal(
+							"cannot perform a clean bounce based on cluster status, current recovery state: all_logs_recruited",
+						))
+						Expect(adminClient.KilledAddresses).To(BeEmpty())
+					})
 				})
 			})
 		})
@@ -1476,6 +1575,30 @@ var _ = Describe("bounceProcesses", func() {
 		When("the monitors report that they start the staged binary", func() {
 			It("should kill the processes", func() {
 				Expect(adminClient.KilledAddresses).NotTo(BeEmpty())
+			})
+
+			When("the last recovery is not complete", func() {
+				BeforeEach(func() {
+					Expect(adminClient.FreezeStatus()).To(Succeed())
+					frozenCluster := &adminClient.FrozenStatus.Cluster
+					frozenCluster.BounceImpact.CanCleanBounce = new(false)
+					frozenCluster.RecoveryState.Name = "all_logs_recruited"
+					frozenCluster.Logs = []fdbv1beta2.FoundationDBStatusLogInfo{
+						{Current: true, BeginVersion: 410254955},
+					}
+					for id, process := range frozenCluster.Processes {
+						process.Roles = nil
+						frozenCluster.Processes[id] = process
+					}
+				})
+
+				It("should not kill any processes", func() {
+					Expect(requeue).NotTo(BeNil())
+					Expect(requeue.message).To(Equal(
+						"cannot perform a clean bounce based on cluster status, current recovery state: all_logs_recruited",
+					))
+					Expect(adminClient.KilledAddresses).To(BeEmpty())
+				})
 			})
 		})
 

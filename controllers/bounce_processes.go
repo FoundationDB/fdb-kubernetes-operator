@@ -174,6 +174,7 @@ func (c bounceProcesses) reconcile(
 	err = fdbstatus.CanSafelyBounceProcesses(
 		currentMinimumUptime,
 		float64(cluster.GetMinimumUptimeSecondsForBounce()),
+		cluster.IsBeingUpgradedWithVersionIncompatibleVersion(),
 		status,
 	)
 	if err != nil {
@@ -291,6 +292,16 @@ func (c bounceProcesses) reconcile(
 
 	if len(filteredAddresses) == 0 {
 		return nil
+	}
+
+	// Without a clean bounce only a version incompatible upgrade gets here, see CanSafelyBounceProcesses.
+	if !ptr.Deref(status.Cluster.BounceImpact.CanCleanBounce, true) {
+		message := fmt.Sprintf(
+			"Bouncing processes before the last recovery is complete, current recovery state: %s",
+			status.Cluster.RecoveryState.Name,
+		)
+		logger.Info(message)
+		r.Recorder.Event(cluster, corev1.EventTypeNormal, "BounceDuringRecovery", message)
 	}
 
 	logger.Info("Bouncing processes", "addresses", addresses, "upgrading", upgrading)
