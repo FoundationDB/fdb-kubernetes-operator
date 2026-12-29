@@ -200,6 +200,10 @@ The `UpdateSidecarVersions` subreconciler updates the image for the `foundationd
 Once the sidecar container is upgraded to a version that is different from the main container version, it will copy the `fdbserver` binary from its own image to the volume it shares with the main container, and will rewrite the monitor conf file to direct `fdbmonitor` to start an `fdbserver` process using the binary in that shared volume rather than the binary from the image used to start the main container.
 This is done temporarily in order to enable a simultaneous cluster-wide upgrade of the `fdbserver` processes.
 Once that upgrade is complete, we will update the image of the main container through a rolling bounce, and the newly updated main container will use the binary that is provided by its own image.
+A pod that is created after the processes are restarted and before the operator reads the new running version misses the update of its sidecar.
+With the unified image such a pod has no binary of the new version and can't start a process.
+The subreconciler therefore also updates the sidecar of a pod after the upgrade, if the pod misses a process and its main container was created for a version that is not protocol compatible with the `version` in the cluster spec.
+Any other change of the sidecar image outside of an upgrade is rolled out by `UpdatePods`, unless the image of the main container is pinned with `monitorVersion`. In that case this subreconciler updates the sidecar.
 
 ### UpdatePodConfig
 
