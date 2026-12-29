@@ -25,9 +25,12 @@ import (
 	"net"
 
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/fdbadminclient/mock"
+	"github.com/FoundationDB/fdb-kubernetes-operator/v2/pkg/podmanager"
 
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
+	ctrlClient "sigs.k8s.io/controller-runtime/pkg/client"
 
 	fdbv1beta2 "github.com/FoundationDB/fdb-kubernetes-operator/v2/api/v1beta2"
 	"github.com/FoundationDB/fdb-kubernetes-operator/v2/internal"
@@ -38,37 +41,41 @@ import (
 var _ = Describe("restart_incompatible_pods", func() {
 	DescribeTable(
 		"when running check if process groups contain incompatible connections",
-		func(incompatibleConnections map[string]fdbv1beta2.None, processGroup *fdbv1beta2.ProcessGroupStatus, expected bool) {
-			Expect(isIncompatible(incompatibleConnections, processGroup)).To(Equal(expected))
+		func(incompatibleConnections map[string]fdbv1beta2.None, addresses []string, expected bool) {
+			Expect(isIncompatible(incompatibleConnections, addresses)).To(Equal(expected))
 		},
 		Entry("empty incompatible map",
 			map[string]fdbv1beta2.None{},
-			&fdbv1beta2.ProcessGroupStatus{
-				Addresses: []string{"1.1.1.1"},
-			},
+			[]string{"1.1.1.1"},
 			false),
 		Entry("nil incompatible map",
 			nil,
-			&fdbv1beta2.ProcessGroupStatus{
-				Addresses: []string{"1.1.1.1"},
-			},
+			[]string{"1.1.1.1"},
 			false),
 		Entry("incompatible map contains another address",
 			map[string]fdbv1beta2.None{
 				"1.1.1.2": {},
 			},
-			&fdbv1beta2.ProcessGroupStatus{
-				Addresses: []string{"1.1.1.1"},
-			},
+			[]string{"1.1.1.1"},
 			false),
 		Entry("incompatible map contains matching address",
 			map[string]fdbv1beta2.None{
 				"1.1.1.1": {},
 			},
-			&fdbv1beta2.ProcessGroupStatus{
-				Addresses: []string{"1.1.1.1"},
-			},
+			[]string{"1.1.1.1"},
 			true),
+		Entry("the Pod has no address",
+			map[string]fdbv1beta2.None{
+				"1.1.1.1": {},
+			},
+			[]string{""},
+			false),
+		Entry("the Pod and the incompatible connection have no address",
+			map[string]fdbv1beta2.None{
+				"": {},
+			},
+			[]string{""},
+			false),
 	)
 
 	DescribeTable(
@@ -266,6 +273,157 @@ var _ = Describe("restart_incompatible_pods", func() {
 						})
 					},
 				)
+
+				When(
+					"the process group is marked for removal and its Pod was recreated with another address",
+					func() {
+						BeforeEach(func() {
+							processGroup := cluster.Status.ProcessGroups[0]
+							processGroup.MarkForRemoval()
+							oldAddress := processGroup.Addresses[0]
+
+							pod := &corev1.Pod{}
+							Expect(k8sClient.Get(context.Background(), ctrlClient.ObjectKey{
+								Namespace: cluster.Namespace,
+								Name:      processGroup.GetPodName(cluster),
+							}, pod)).To(Succeed())
+							Expect(k8sClient.Delete(context.Background(), pod)).To(Succeed())
+							pod.ResourceVersion = ""
+							pod.Status = corev1.PodStatus{}
+							Expect(k8sClient.Create(context.Background(), pod)).To(Succeed())
+							Expect(pod.Status.PodIP).NotTo(Equal(oldAddress))
+
+							// The status update keeps the old address for a process group that is marked for removal.
+							processGroup.AddAddresses(
+								podmanager.GetPublicIPs(pod, logr.Discard()),
+								processGroup.IsMarkedForRemoval(),
+							)
+							Expect(
+								processGroup.Addresses,
+							).To(ConsistOf(oldAddress, pod.Status.PodIP))
+						})
+
+						It("should have no deletions", func() {
+							pods := &corev1.PodList{}
+							err := k8sClient.List(context.TODO(), pods, getListOptions(cluster)...)
+							Expect(err).NotTo(HaveOccurred())
+							Expect(len(pods.Items)).To(BeNumerically("==", initialCount))
+						})
+
+						When("the current Pod is reported as incompatible too", func() {
+							var podKey ctrlClient.ObjectKey
+
+							BeforeEach(func() {
+								podKey = ctrlClient.ObjectKey{
+									Namespace: cluster.Namespace,
+									Name:      cluster.Status.ProcessGroups[0].GetPodName(cluster),
+								}
+								pod := &corev1.Pod{}
+								Expect(
+									k8sClient.Get(context.Background(), podKey, pod),
+								).To(Succeed())
+
+								adminClient, err := mock.NewMockAdminClientUncast(
+									cluster,
+									k8sClient,
+								)
+								Expect(err).NotTo(HaveOccurred())
+								adminClient.FrozenStatus.Cluster.IncompatibleConnections = append(
+									adminClient.FrozenStatus.Cluster.IncompatibleConnections,
+									pod.Status.PodIP+":4500:tls",
+								)
+							})
+
+							It("should delete the Pod", func() {
+								pods := &corev1.PodList{}
+								err := k8sClient.List(
+									context.TODO(),
+									pods,
+									getListOptions(cluster)...)
+								Expect(err).NotTo(HaveOccurred())
+								Expect(len(pods.Items)).To(BeNumerically("==", initialCount-1))
+								Expect(
+									k8serrors.IsNotFound(
+										k8sClient.Get(context.TODO(), podKey, &corev1.Pod{}),
+									),
+								).To(BeTrue())
+							})
+						})
+					},
+				)
+
+				When("the Pod has a new address that the process group does not have yet", func() {
+					var podKey ctrlClient.ObjectKey
+
+					BeforeEach(func() {
+						processGroup := cluster.Status.ProcessGroups[0]
+						oldAddress := processGroup.Addresses[0]
+						newAddress := "192.0.2.1"
+						podKey = ctrlClient.ObjectKey{
+							Namespace: cluster.Namespace,
+							Name:      processGroup.GetPodName(cluster),
+						}
+
+						pod := &corev1.Pod{}
+						Expect(k8sClient.Get(context.Background(), podKey, pod)).To(Succeed())
+						pod.Status.PodIP = newAddress
+						pod.Status.PodIPs = []corev1.PodIP{{IP: newAddress}}
+						Expect(k8sClient.Status().Update(context.Background(), pod)).To(Succeed())
+						Expect(
+							podmanager.GetPublicIPs(pod, logr.Discard()),
+						).To(ConsistOf(newAddress))
+						Expect(processGroup.Addresses).To(ConsistOf(oldAddress))
+
+						adminClient, err := mock.NewMockAdminClientUncast(cluster, k8sClient)
+						Expect(err).NotTo(HaveOccurred())
+						adminClient.FrozenStatus.Cluster.IncompatibleConnections = []string{
+							newAddress + ":4500:tls",
+						}
+					})
+
+					It("should delete the Pod", func() {
+						pods := &corev1.PodList{}
+						err := k8sClient.List(context.TODO(), pods, getListOptions(cluster)...)
+						Expect(err).NotTo(HaveOccurred())
+						Expect(len(pods.Items)).To(BeNumerically("==", initialCount-1))
+						Expect(
+							k8serrors.IsNotFound(
+								k8sClient.Get(context.TODO(), podKey, &corev1.Pod{}),
+							),
+						).To(BeTrue())
+					})
+				})
+
+				When("the Pod was recreated and has no address yet", func() {
+					BeforeEach(func() {
+						processGroup := cluster.Status.ProcessGroups[0]
+						oldAddress := processGroup.Addresses[0]
+
+						pod := &corev1.Pod{}
+						Expect(k8sClient.Get(context.Background(), ctrlClient.ObjectKey{
+							Namespace: cluster.Namespace,
+							Name:      processGroup.GetPodName(cluster),
+						}, pod)).To(Succeed())
+						pod.Status.PodIP = ""
+						pod.Status.PodIPs = nil
+						Expect(k8sClient.Status().Update(context.Background(), pod)).To(Succeed())
+
+						// The status update keeps the old address until the Pod has a new one.
+						processGroup.AddAddresses(
+							podmanager.GetPublicIPs(pod, logr.Discard()),
+							processGroup.IsMarkedForRemoval(),
+						)
+						Expect(processGroup.IsMarkedForRemoval()).To(BeFalse())
+						Expect(processGroup.Addresses).To(ConsistOf(oldAddress))
+					})
+
+					It("should have no deletions", func() {
+						pods := &corev1.PodList{}
+						err := k8sClient.List(context.TODO(), pods, getListOptions(cluster)...)
+						Expect(err).NotTo(HaveOccurred())
+						Expect(len(pods.Items)).To(BeNumerically("==", initialCount))
+					})
+				})
 
 				When("the cluster is currently upgraded", func() {
 					BeforeEach(func() {

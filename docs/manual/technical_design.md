@@ -191,7 +191,7 @@ The `GenerateInitialClusterFile` creates the cluster file for the cluster. If th
 ### RemoveIncompatibleProcesses
 
 The `RemoveIncompatibleProcesses` subreconciler will check the FoundationDB cluster status for incompatible connections.
-If the cluster has some incompatible connections the subreconciler will match those IP addresses with the process groups.
+If the cluster has some incompatible connections the subreconciler will match those IP addresses with the current public addresses of the Pods.
 For matching process groups the subrecociler will delete the associated Pod and let it recreate with the new image.
 
 ### UpdateSidecarVersions
